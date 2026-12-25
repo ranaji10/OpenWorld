@@ -329,7 +329,7 @@ void main() {
   let footSay = () => {}; // the line under the button in the list of layers; set once that list is built
   if (me) me.watch(async u => { const now = u ? u.uid : null; if (now === who) return; who = now; footSay('', 'none');
     for (const [id, s] of [...docs]) { if (s.public) put(s); else { drop(id); docs.delete(id); if (ambient.delete(s.id)) renote(); } } // what was private leaves with whoever signs out; what is public stays, as anybody's
-    if (u) try { for (const s of (await me.db.mine()).sort(old)) put(s); } catch (e) { console.info('[streams] your shelf did not answer:', e.message || e); }
+    if (u) try { for (const s of (await me.db.mine()).sort(old)) { const d = put(s); if (d && s.kind === 'marks') whenUp(() => L.turnOn(d.id)); } /* your own notes stand in your world without being asked for, as other people's public ones do */ } catch (e) { console.info('[streams] your shelf did not answer:', e.message || e); }
     if (OW.ui && OW.ui.who) OW.ui.who(); });
   const keep = s => { const { id, ...d } = s; return me.db.put(id, d); };
 
@@ -413,7 +413,7 @@ void main() {
   /* What other people left: every public note stands in the world as part of one layer, without anybody having to look
      for its writer in a list. The crowd keeps their number in check, and each can be reported from its own card. */
   const tell = (name, id) => 'https://github.com/ranaji10/OpenWorld/issues/new?title=' + encodeURIComponent('About a note: ' + name) + '&body=' + encodeURIComponent(`Something is wrong with this note in Open World.\n\nIts number: ${id}\n\nWhat is wrong with it:\n`);
-  const notes0 = () => OW.stream({ id: 'left', name: 'Notes people left', kind: 'marks', icon: 'note', placed: true, every: 900, about: 'A few words somebody set down at a spot, for whoever comes by. Each stands where it was left, as a page you can walk up to. Sign in and you can leave one of your own.', source: ['Visitors of Open World', 'https://github.com/ranaji10/OpenWorld#streams-weaving-your-own-things-in'], licence: 'theirs',
+  const notes0 = () => OW.stream({ id: 'left', name: 'Notes people left', kind: 'marks', icon: 'note', placed: true, every: 900, about: 'A few words somebody set down at a spot, for whoever comes by. Each stands where it was left, as a page you can walk up to. Sign in and you can leave one of your own.', source: ['Visitors of Open World', 'https://github.com/ranaji10/OpenWorld#weave-in-a-stream-of-your-own'], licence: 'theirs',
     load: async () => { const out = []; for (const s of ambient.values()) for (const i of Array.isArray(s.items) ? s.items : []) if (i && typeof i.text === 'string') out.push({ id: s.id + '/' + i.id, text: H.short(i.text, 600), lat: +i.lat, lon: +i.lon, at: i.at, link: /^https:\/\/\S+$/.test(i.link || '') ? i.link : '', by: H.short(s.by || 'a visitor', 40), who: s.owner }); return settle(WAY.marks, tidy(out)); },
     card: i => ({ title: H.short(i.text, 60), sub: [i.by, H.date(i.at)].filter(Boolean).join(', '), text: i.text.length > 60 ? i.text : '', link: i.link, linkText: 'The link left with it', more: ['Something wrong with it? Tell the keeper', tell(H.short(i.text, 40), i.id)] }) });
 
