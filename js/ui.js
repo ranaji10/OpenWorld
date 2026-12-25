@@ -108,7 +108,7 @@
   };
   /* the address bar always holds the spot you are at and the layers that are on, so any view can be bookmarked or sent to a friend */
   let shared = '';
-  const share = () => { if (cam.flight || !OW.world.started || !(UI.touched || OW.controls.used() || L.running.size)) return; const on = [...L.running.keys()].join(','), h = `#${cam.lat.toFixed(5)},${cam.lon.toFixed(5)},${cam.agl < 100 ? cam.agl.toFixed(1) : Math.round(cam.agl)},${Math.round(cam.heading)},${Math.round(cam.pitch)}${on ? '&on=' + on : ''}`; if (h === shared) return; shared = h; try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { /* some browsers refuse this for pages opened from disk */ } };
+  const share = () => { if (cam.flight || !OW.world.started || !(UI.touched || OW.controls.used() || L.running.size)) return; const on = [...L.running.keys()].join(','), h = `#${cam.lat.toFixed(5)},${cam.lon.toFixed(5)},${cam.agl < 100 ? cam.agl.toFixed(1) : Math.round(cam.agl)},${Math.round(cam.heading)},${Math.round(cam.pitch)}${on ? '&on=' + on : ''}`; if (h === shared) return; shared = h; try { history.replaceState(null, '', location.href.split('#')[0] + h); } catch (e) { /* some browsers refuse this for pages opened from disk */ } };
   addEventListener('hashchange', () => { if (location.hash === shared) return; const m = /^#(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash); if (m && Math.abs(+m[1]) <= 90) OW.go({ lat: +m[1], lon: G.wrapLon(+m[2]), agl: +(m[3] || 200), heading: +(m[4] || 0), pitch: +(m[5] || -15) }); });
 
   /* ---- how high you are: a scale of the heights worth stopping at, from the street to orbit ---- */
