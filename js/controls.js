@@ -37,12 +37,14 @@
   };
   C.stop = () => { cam.hold = null; if (cam.flight) { const f = cam.flight; cam.flight = null; if (f.then === 'walk' && cam.agl < 40) cam.mode = 'walk'; if (OW.ui) OW.ui.mode(); } };
   /* Change only the height. The spot in the middle of the picture stays there: you stand back from it as far as the new
-     height and its tilt ask for, and from orbit you look straight down on it. So going up the scale and down again
-     brings you back to where you were, and not to wherever the tilt happened to point from high up. */
+     height and its tilt ask for, from orbit you look straight down on it, and the street stop sets you down on it. So
+     going up the scale and down again brings you back to where you were, and not to wherever the tilt happened to
+     point from high up. */
   C.rise = agl => {
-    if (agl <= 3) return C.setMode('walk');
+    if (agl <= 3 && cam.mode === 'walk' && !cam.flight) return;
     const high = agl > 1e6, want = high ? -89 : agl > 20000 ? -52 : agl > 700 ? -34 : agl > 30 ? -16 : -4, head = cam.heading;
     const reach = cam.pitch < -80 ? 0 : Math.min(cam.agl / Math.tan(clamp(-cam.pitch, 4, 89) * G.D2R), 6 * cam.agl, 4e5), s = G.dest(cam.lat, cam.lon, head, reach);
+    if (agl <= 3) return C.flyTo({ lat: s[0], lon: s[1], agl: EYE, pitch: -2, then: 'walk' }); // down to the street: onto that very spot
     const back = high ? 0 : Math.min(agl / Math.tan(-want * G.D2R), agl * 4), p = G.dest(s[0], s[1], reach > 1 ? G.bearing(s[0], s[1], cam.lat, cam.lon) : head + 180, back);
     C.flyTo({ lat: p[0], lon: p[1], agl, pitch: want, heading: high ? 0 : head });
   };
