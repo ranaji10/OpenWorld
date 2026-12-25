@@ -463,7 +463,7 @@ OW.workerMain = function () {
   async function ground(j) {
     if (j.z >= 15) await lettered;
     const { z, x, y, paintOnly } = j, C = j.size || 512, sz = Math.min(z, 14), k = 2 ** (z - sz);
-    const s1 = 2 ** z, active = overlays.filter(o => z >= (o.from || 0) && z <= (o.to ?? 99) && (part(o, z) > 0 || o.tint) && (!o.box || hit(o.box, [x / s1, y / s1, (x + 1) / s1, (y + 1) / s1])) && !(o.hole && x / s1 >= o.hole[0] && (x + 1) / s1 <= o.hole[2] && y / s1 >= o.hole[1] && (y + 1) / s1 <= o.hole[3]));
+    const s1 = 2 ** z, active = overlays.filter(o => z >= (o.from || 0) && z <= (o.to ?? 99) && (part(o, z) > 0 || o.tint) && (!o.box || hit(o.box, [x / s1, y / s1, (x + 1) / s1, (y + 1) / s1])));
     const [T, D] = await Promise.all([vector(sz, Math.floor(x / k), Math.floor(y / k)).catch(() => EMPTY), dem(z, x, y)]);
     // layers that need the network load into their own canvases first, so painting itself never waits
     const sheets = await Promise.all(active.map(async o => {
