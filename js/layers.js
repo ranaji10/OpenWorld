@@ -48,6 +48,8 @@
       }
     }
     again() { for (const n of this.nears) { n.at = null; n.t = 0; } }
+    /* run now, and again whenever you cross into another country or region: fn(OW.here) */
+    where(fn) { const f = () => { if (!this.live) return; try { const p = fn(OW.here); if (p && p.catch) p.catch(e => { if (this.live) { console.info('[layer ' + this.def.id + ']', e.message || e); this.say(friendly(e), 'warn'); } }); } catch (e) { console.warn('[layer ' + this.def.id + ']', e); } }; OW.here.subs.add(f); this.clean.push(() => OW.here.subs.delete(f)); f(); }
     stop() { this.live = false; this.ac.abort(); for (const f of this.clean.reverse()) { try { f(); } catch (e) { console.warn(e); } } }
   }
 
@@ -63,9 +65,31 @@
   let t = 0;
   L.update = dt => { t += dt; const p = t > 0.35; if (p) t = 0; for (const on of L.running.values()) { for (const f of on.frames) { try { f(dt); } catch (e) { if (!on.warned) { on.warned = 1; console.warn('[layer ' + on.def.id + ']', e); } } } if (p) on.pulse(performance.now()); } };
 
+  /* ---- where on Earth are you? One question to the geocoder names the place on the signpost
+          and tells every layer which country's own sources to use. ---- */
+  const SEAS = [['Western Mediterranean', 39, 5, 700], ['Tyrrhenian Sea', 40, 12, 300], ['Adriatic Sea', 43, 15.5, 400], ['Ionian Sea', 37.5, 18.5, 350], ['Aegean Sea', 38.5, 25, 320], ['Eastern Mediterranean', 34, 29, 650], ['Black Sea', 43.3, 34.5, 560], ['Baltic Sea', 57.5, 19.5, 620], ['Gulf of Bothnia', 63, 20.5, 330], ['North Sea', 56, 3.5, 520], ['Norwegian Sea', 68, 3, 800], ['Barents Sea', 74, 38, 800], ['Kara Sea', 76, 75, 600], ['Laptev Sea', 76, 125, 500], ['East Siberian Sea', 73, 163, 500], ['Chukchi Sea', 69, -172, 450], ['Beaufort Sea', 73, -140, 550], ['Greenland Sea', 76, -8, 600], ['Labrador Sea', 58, -53, 650], ['Hudson Bay', 60, -85, 600], ['Baffin Bay', 73.5, -67, 500], ['Gulf of Mexico', 25, -90, 780], ['Caribbean Sea', 15, -75, 1300], ['Bay of Biscay', 45, -5, 380], ['English Channel', 50, -1.5, 260], ['Irish Sea', 53.7, -5, 170], ['Red Sea', 24, 36.5, 520], ['Red Sea', 16.5, 40.5, 470], ['Persian Gulf', 26.8, 51.5, 420], ['Arabian Sea', 15, 63, 1100], ['Gulf of Aden', 12.5, 48, 450], ['Bay of Bengal', 15, 88, 1000], ['Andaman Sea', 10.5, 96.5, 500], ['South China Sea', 12, 114, 1100], ['Gulf of Thailand', 10, 101.5, 400], ['East China Sea', 29, 125, 520], ['Yellow Sea', 36, 123, 400], ['Sea of Japan', 40, 135, 600], ['Sea of Okhotsk', 53, 149, 800], ['Bering Sea', 58, -178, 1000], ['Gulf of Alaska', 57, -145, 700], ['Philippine Sea', 18, 132, 1200], ['Java Sea', -5.5, 111, 600], ['Banda Sea', -5.5, 127, 450], ['Celebes Sea', 3.5, 122, 380], ['Timor Sea', -11.5, 127, 420], ['Arafura Sea', -9.5, 135, 500], ['Coral Sea', -17, 153, 900], ['Tasman Sea', -38, 160, 1000], ['Great Australian Bight', -35, 131, 700], ['Mozambique Channel', -18, 41, 700], ['Gulf of Guinea', 2, 3, 900], ['Caspian Sea', 41.5, 51, 600], ['Gulf of California', 27.5, -111.5, 550], ['Scotia Sea', -57, -45, 900], ['Weddell Sea', -72, -45, 900], ['Ross Sea', -76, -175, 700], ['Drake Passage', -59, -65, 450], ['Lake Superior', 47.7, -87.5, 280], ['Lake Michigan', 44, -87, 230], ['Lake Huron', 44.8, -82.4, 200], ['Lake Victoria', -1, 33, 190]];
+  const ocean = (lat, lon) => (lat > 66 ? 'Arctic Ocean' : lat < -60 ? 'Southern Ocean' : (lat >= 0 ? lon > -100 && lon < 20 : lon > -70 && lon < 20) ? (lat >= 0 ? 'North' : 'South') + ' Atlantic Ocean' : lon >= 20 && lon < 147 && lat < 31 ? 'Indian Ocean' : (lat >= 0 ? 'North' : 'South') + ' Pacific Ocean');
+  const seaAt = (lat, lon) => { let best = null, bk = 1; for (const s of SEAS) { const k = G.distance(lat, lon, s[1], s[2]) / 1000 / s[3]; if (k < bk) { bk = k; best = s[0]; } } return best || ocean(lat, lon); };
+  const here = (OW.here = { cc: '', country: '', state: '', city: '', sea: '', p: null, at: null, high: false, asked: 0, subs: new Set(), seaAt });
+  here.update = async () => {
+    const c = OW.cam; if (c.agl > 2.5e6 || c.flight || Date.now() - here.asked < 4000) return;
+    const d = here.at ? G.distance(here.at[0], here.at[1], c.lat, c.lon) : 1e9, high = c.agl > 60000; if (d < Math.max(280, c.agl * 0.5) && here.high === high) return;
+    here.asked = Date.now(); const at = [c.lat, c.lon], was = here.cc + '/' + here.state;
+    try {
+      const j = await OW.net.json(`https://photon.komoot.io/reverse?lat=${at[0].toFixed(4)}&lon=${at[1].toFixed(4)}&limit=1&lang=en${high ? '&layer=country&layer=state' : ''}`, { keep: 86400 }), p = (j.features[0] || {}).properties || null;
+      Object.assign(here, { at, high, p, cc: p ? String(p.countrycode || '').toUpperCase() : '', country: p ? p.country || '' : '', state: p ? p.state || (p.type === 'state' ? p.name : '') || '' : '', city: p ? p.city || (p.type === 'city' ? p.name : '') || '' : '', sea: p ? '' : seaAt(at[0], at[1]) });
+    } catch (e) { here.at = at; here.high = high; }
+    if (was !== here.cc + '/' + here.state) for (const f of [...here.subs]) f(here);
+    if (OW.ui) OW.ui.place();
+  };
+
   /* ---- helpers many layers share ---- */
   const H = (OW.help = {});
-  H.box = (lat, lon, km) => { const a = (km / 111.2), b = a / Math.max(0.05, Math.cos(lat * G.D2R)); return { s: lat - a, n: lat + a, w: lon - b, e: lon + b }; };
+  /* the main Wikipedia language of each country, for stories in the local tongue */
+  H.LOCAL = { CZ: 'cs', SK: 'sk', DE: 'de', AT: 'de', CH: 'de', LI: 'de', FR: 'fr', LU: 'fr', MC: 'fr', IT: 'it', SM: 'it', VA: 'it', ES: 'es', AD: 'ca', PT: 'pt', BR: 'pt', AO: 'pt', MZ: 'pt', PL: 'pl', NL: 'nl', BE: 'nl', SE: 'sv', NO: 'no', FI: 'fi', DK: 'da', IS: 'is', EE: 'et', LV: 'lv', LT: 'lt', HU: 'hu', RO: 'ro', MD: 'ro', BG: 'bg', RS: 'sr', HR: 'hr', SI: 'sl', BA: 'bs', MK: 'mk', AL: 'sq', GR: 'el', CY: 'el', TR: 'tr', RU: 'ru', BY: 'be', UA: 'uk', GE: 'ka', AM: 'hy', AZ: 'az', KZ: 'kk', UZ: 'uz', MN: 'mn', JP: 'ja', CN: 'zh', TW: 'zh', HK: 'zh', KR: 'ko', KP: 'ko', VN: 'vi', TH: 'th', ID: 'id', MY: 'ms', PH: 'tl', KH: 'km', LA: 'lo', MM: 'my', IN: 'hi', PK: 'ur', BD: 'bn', LK: 'si', NP: 'ne', IL: 'he', IR: 'fa', AF: 'fa', EG: 'ar', SA: 'ar', AE: 'ar', QA: 'ar', KW: 'ar', OM: 'ar', BH: 'ar', JO: 'ar', LB: 'ar', SY: 'ar', IQ: 'ar', YE: 'ar', LY: 'ar', TN: 'ar', DZ: 'ar', MA: 'ar', SD: 'ar', ET: 'am', KE: 'sw', TZ: 'sw', ZA: 'af', MX: 'es', AR: 'es', CL: 'es', CO: 'es', PE: 'es', VE: 'es', EC: 'es', BO: 'es', PY: 'es', UY: 'es', CU: 'es', DO: 'es', GT: 'es', HN: 'es', SV: 'es', NI: 'es', CR: 'es', PA: 'es' };
+  /* label languages for Wikidata, the local one right after English */
+  H.langs = () => [...new Set(['en', H.LOCAL[here.cc], 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'cs', 'ru', 'ja', 'zh'].filter(Boolean))].join(',');
+  H.box = (lat, lon, km) => { const a = (km / 111.2), b = a / Math.max(0.05, Math.cos(lat * G.D2R)); return { s: Math.max(-90, lat - a), n: Math.min(90, lat + a), w: Math.max(-180, lon - b), e: Math.min(180, lon + b) }; }; // stops at the date line and the poles, which the public services do not cross
   H.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   H.plain = s => { const d = new DOMParser().parseFromString(String(s ?? ''), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
   H.short = (s, n = 220) => { s = String(s ?? ''); return s.length > n ? s.slice(0, s.lastIndexOf(' ', n) > n * 0.6 ? s.lastIndexOf(' ', n) : n) + '…' : s; };
@@ -102,7 +126,7 @@
   /* points of interest that already came with the map */
   H.poiLayer = o => ({ source: ['OpenStreetMap', 'https://www.openstreetmap.org/copyright'], licence: 'ODbL', ...o, start(on) {
     const pins = on.pins({ icon: o.icon, alt: o.alt || 6, labelRange: o.labelRange || 260 }), got = new Map();
-    on.near(1.1, async (lat, lon) => { const s = 16384, x = Math.floor(G.merc.x(lon) * s), y = Math.floor(G.merc.y(lat) * s), S = 40030 * Math.cos(lat * G.D2R) / s, n = S < 1.3 ? 1 : 1; const want = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) want.push([x + i, y + j]); const all = (await Promise.all(want.map(([a, b]) => { const k = a + '/' + b; if (!got.has(k)) got.set(k, L.poiTile(a, b)); return got.get(k); }))).flat().map(p => o.pick(p)).filter(Boolean); const l = H.nearest(all, o.max || 450); pins.set(l); on.count(l.length, o.one, o.many); }, { top: 2600 });
+    on.near(1.1, async (lat, lon) => { const s = 16384, x = Math.floor(G.merc.x(lon) * s), y = Math.floor(G.merc.y(lat) * s), S = 40030 * Math.cos(lat * G.D2R) / s, n = S < 0.9 ? 2 : 1; const want = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (y + j >= 0 && y + j < s) want.push([(x + i + s) % s, y + j]); const all = (await Promise.all(want.map(([a, b]) => { const k = a + '/' + b; if (!got.has(k)) got.set(k, L.poiTile(a, b)); return got.get(k); }))).flat().map(p => o.pick(p)).filter(Boolean); const l = H.nearest(all, o.max || 450); pins.set(l); on.count(l.length, o.one, o.many); }, { top: 2600 });
   } });
   const poiCache = new Map(); L.poiTile = (x, y) => { const k = x + '/' + y; if (!poiCache.has(k)) { poiCache.set(k, OW.world.pois(x, y).catch(e => { poiCache.delete(k); throw e; })); if (poiCache.size > 60) poiCache.delete(poiCache.keys().next().value); } return poiCache.get(k); };
 

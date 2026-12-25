@@ -12,7 +12,8 @@
   const view = (OW.view = { scene, camera, renderer, canvas, ratio: 1, fps: 60, shadows: true });
 
   /* #lat,lon,height above ground,heading,pitch opens the world at that spot */
-  const m = /^#(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash); let agl0 = cam.agl; if (m) { cam.lat = +m[1]; cam.lon = +m[2]; agl0 = +(m[3] || 200); cam.heading = +(m[4] || 0); cam.pitch = +(m[5] || -15); cam.ground = 0; cam.h = agl0; cam.agl = agl0; }
+  const m = /^#(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash); let agl0 = cam.agl; if (m && Math.abs(+m[1]) <= 90) { cam.lat = Math.max(-84.9, Math.min(84.9, +m[1])); cam.lon = G.wrapLon(+m[2]); agl0 = +(m[3] || 200); cam.heading = +(m[4] || 0); cam.pitch = +(m[5] || -15); cam.ground = 0; cam.h = agl0; cam.agl = agl0; document.querySelector('#boot p').textContent = 'Unfolding the map'; }
+  const wanted = ((/[#&]on=([\w,-]+)/.exec(location.hash) || [])[1] || '').split(',').filter(Boolean).slice(0, 12); // layers named in the address are switched on once the ground is there
   OW.frame = new G.Frame(cam.lat, cam.lon);
 
   /* The picture is drawn to one side first, then copied to the screen with its jagged edges softened (FXAA).
@@ -60,7 +61,7 @@ void main() {
     aim(); OW.sky.update(dt, cam, camera); OW.world.update(dt, cam); OW.layers.update(dt); OW.pins.update(dt); renderer.info.reset();
     OW.gfx.shadows(renderer, scene, camera.position, look, cam.agl, view.shadows); renderer.setRenderTarget(stage); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(flat, still); view.calls = renderer.info.render.calls; view.triangles = renderer.info.render.triangles;
     frames++; if (now - since > 1000) { view.fps = Math.round((frames * 1000) / (now - since)); frames = 0; since = now; tune(); if (OW.ui) OW.ui.second(); }
-    if (!settled && OW.world.started && OW.world.stats.ground > 3 && OW.world.tick > 6) { settled = true; document.getElementById('boot').classList.add('gone'); }
+    if (!settled && OW.world.started && OW.world.stats.ground > 3 && OW.world.tick > 6) { settled = true; document.getElementById('boot').classList.add('gone'); for (const id of wanted) OW.layers.turnOn(id); }
   }
   /* keep it smooth: soften first the pixels, then the detail */
   function tune() {

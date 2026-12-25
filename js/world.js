@@ -113,8 +113,9 @@
   function dropCity(c) { if (c.group) { for (const f of W.offCity) f(c); OW.unplace(c.group); scene().remove(c.group); c.group.traverse(m => { if (m.geometry) { OW.gfx.dropShadow(m); if (m.material !== matCity) { for (const k of ['position', 'normal', 'aPart']) m.geometry.deleteAttribute(k); m.geometry.setIndex(null); } m.geometry.dispose(); } }); } W.cities.delete(c.k); }
   function cityList(cam) {
     const R1 = (cam.agl > 5200 ? 0 : Math.min(3300, 1500 + cam.agl * 0.9)) * W.quality, s = 2 ** 14, fx = merc.x(cam.lon) * s, fy = merc.y(cam.lat) * s, S = (2 * Math.PI * G.R * Math.cos(cam.lat * G.D2R)) / s, n = Math.ceil(R1 / S), out = [];
-    if (R1) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = Math.floor(fx) + i, y = Math.floor(fy) + j, dx = Math.max(0, x - fx, fx - x - 1) * S, dy = Math.max(0, y - fy, fy - y - 1) * S, d = Math.hypot(dx, dy); if (d < R1) out.push([d, x, y, S]); }
-    out.sort((a, b) => a[0] - b[0]); return [out.slice(0, 14), R1];
+    // across the date line the tile column wraps round; near the poles tiles shrink, so more of them are needed for the same ground
+    if (R1) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x0 = Math.floor(fx) + i, y = Math.floor(fy) + j; if (y < 0 || y >= s) continue; const x = ((x0 % s) + s) % s, dx = Math.max(0, x0 - fx, fx - x0 - 1) * S, dy = Math.max(0, y - fy, fy - y - 1) * S, d = Math.hypot(dx, dy); if (d < R1) out.push([d, x, y, S]); }
+    out.sort((a, b) => a[0] - b[0]); return [out.slice(0, Math.max(14, Math.min(30, Math.ceil((Math.PI * R1 * R1) / (S * S)) + 4))), R1];
   }
   function grid(c) { // which buildings are near a spot
     if (c.grid) return c.grid; const o = c.o, m = new Map(); for (let b = 0; b < c.count; b++) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = o.start[b]; i < o.start[b + 1]; i++) { const x = o.ring[i * 2], z = o.ring[i * 2 + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) { const k = j * 4096 + i; let l = m.get(k); if (!l) m.set(k, (l = [])); l.push(b); } } return (c.grid = m);
