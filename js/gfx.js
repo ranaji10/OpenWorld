@@ -127,6 +127,8 @@ vec3 litBy(vec3 n, vec3 up, float sh) { // sh: how much of the sun or moon gets 
   return l + uMoonI * max(dot(n, uMoon), 0.) * smoothstep(-.02, .12, dot(up, uMoon)) * mix(sh, 1., uShSun);
 }
 vec3 lit(vec3 n, vec3 up, vec3 p) { return litBy(n, up, shade(p, n)); }
+/* A photo was taken in sunlight already. Lit once more by a high summer sun it would bleach, so strong light is taken back on it. */
+vec3 once(vec3 l) { float x = dot(l, vec3(.3, .55, .15)) * uExp * .8; return x > .75 ? l * (.75 + .2 * (x - .75)) / x : l; }
 vec3 veil(vec3 c) { return c * vTr + vIn; }
 `, NEARF = NEAR + AIRF.slice(AIR.length);
 
@@ -169,7 +171,9 @@ void main() {
   float white = uSnow * smoothstep(.35, .8, dot(n, up)) * (1. - water) * (1. - .55 * smoothstep(.1, .5, m.r)); alb = mix(alb, vec3(.80, .84, .90), white * .92);
   alb *= 1. - .35 * uWet * (1. - white) * (1. - water);
   bool high = uAlt > 150000.; // from orbit the edge of night needs every pixel
-  vec3 L = high ? lightAt(n, up, vP) : litBy(n, up, mix(shade(vP, n), 1., .45 * uPhoto)), c = alb * L; // a photo brings the shadows of its own day: those cast now lie on it more lightly
+  vec3 L = high ? lightAt(n, up, vP) : litBy(n, up, mix(shade(vP, n), 1., .45 * uPhoto)); // a photo brings the shadows of its own day: those cast now lie on it more lightly
+  if (uPhoto > .5 && !high) L = once(L);
+  vec3 c = alb * L;
   float night = high ? nightAt(up) : vNit;
   c += lamp((alb * 1.5 + .04) * vec3(1., .66, .34) * m.r * m.r * night * uTiny * uRoad + vec3(1., .74, .42) * pow(m.r, 1.4) * night * uCity * smoothstep(3e4, 4e5, uAlt));
   if (water > .01) {
@@ -252,7 +256,8 @@ void main() {
     alb = mix(alb, vec3(.80, .84, .90), uSnow * smoothstep(.45, .8, dot(n, up)) * .95);
   }
   float sh = shade(vP, n); vec3 L = litBy(n, up, sh);
-  if (photo > 0.) L = mix(L, litBy(up, up, mix(sh, 1., .45)), photo * .85); // a photographed roof already carries the light of its day: it is lit like the flat photo on the ground, so both match, with only a hint of its own slope
+  if (photo > 0.) { L = mix(L, litBy(up, up, mix(sh, 1., .45)), photo * .85); L = mix(L, once(L), photo); } // a photographed roof already carries the light of its day: it is lit like the flat photo on the ground, so both match, with only a hint of its own slope
+  else if (uRoofs > 0. && uAge < .5) L = mix(L, litBy(up, up, sh), .4 * uRoofs); // and the invented walls beside it are lit more evenly, so a low sun does not bleach them next to the photo
   vec3 c = alb * L;
   if (gloss > 0.) c += skyAt(normalize(reflect(-v, n) + up * .06)) * gloss * .8;
   c += lamp(emit + alb * vec3(1., .62, .3) * .34 * night * exp(-max(vLow, 0.) * .22) * step(vKind, 6.));
