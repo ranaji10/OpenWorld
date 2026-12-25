@@ -14,7 +14,8 @@
    OW.me.load()     fetch Google's part ahead of the click, so that the window it opens is not held back as a pop-up
    OW.me.signIn()   opens Google's own window. Call it straight from a click, after load() has finished
    OW.me.signOut(), OW.me.remove() (deletes the account here), OW.me.watch(fn) (told of every change)
-   OW.me.db         public(), mine(), put(id, stream), drop(id)                                                      */
+   OW.me.db         public(), mine(), put(id, stream), drop(id)
+   OW.me.self       get(), set({ ... }): a few settings that follow you, such as whether the welcome has been shown       */
 (function () {
   'use strict';
   const OW = window.OW, cfg = OW.firebase, VERSION = '13.5.1', CDN = `https://www.gstatic.com/firebasejs/${VERSION}/`, KEY = 'openworld.me';
@@ -40,6 +41,12 @@
   const ask = async (path, { method = 'GET', body, signed = true } = {}) => { const t = signed ? await me.token() : null; if (signed && !t) throw new Error('signed-out'); const r = await fetch(`${DB}${path}?key=${cfg.apiKey}`, { method, headers: { ...(t ? { Authorization: 'Bearer ' + t } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
   const find = async (field, value, signed) => (await ask(':runQuery', { method: 'POST', signed, body: { structuredQuery: { from: [{ collectionId: 'weaves' }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: enc(value) } }, limit: 300 } } })).filter(x => x.document).map(x => ({ id: x.document.name.split('/').pop(), ...dec({ mapValue: { fields: x.document.fields } }) }));
   me.db = { public: () => find('public', true, false), mine: () => find('owner', me.user.uid, true), put: (id, d) => ask('/weaves/' + id, { method: 'PATCH', body: { fields: enc(d).mapValue.fields } }), drop: id => ask('/weaves/' + id, { method: 'DELETE' }) };
+  /* A few settings of your own (has the welcome been shown), kept as one private entry on your shelf under a name only you
+     have. The weaver passes it over: it is no stream. get gives null when there is none yet or it cannot be read. */
+  const selfId = () => me.user.uid + '-self';
+  me.self = { get: async () => { try { const d = await ask('/weaves/' + selfId()); return JSON.parse(dec({ mapValue: { fields: d.fields || {} } }).ref || '{}'); } catch (e) { return null; } },
+    set: async o => { const was = (await me.self.get()) || {}; return ask('/weaves/' + selfId(), { method: 'PATCH', body: { fields: enc({ owner: me.user.uid, by: '', kind: 'self', ref: JSON.stringify({ ...was, ...o }).slice(0, 600), name: 'me', public: false, home: {}, at: Date.now() }).mapValue.fields } }); },
+    drop: () => ask('/weaves/' + selfId(), { method: 'DELETE' }).catch(() => {}) };
   me.newId = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', r = crypto.getRandomValues(new Uint8Array(20)); return [...r].map(b => a[b % 62]).join(''); };
 
   let was = false; try { was = !!localStorage.getItem(KEY); } catch (e) { /* then nobody is remembered */ }

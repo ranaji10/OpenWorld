@@ -31,7 +31,7 @@
 
   /* ---- the curator ---- */
   const sets = new Set(), gaze = new Map(), small = matchMedia('(pointer: coarse)').matches;
-  const MAX = small ? 36 : 80, GAP = small ? 44 : 38, NEAR = 70; // marks in the picture; pixels between two of them; metres within which standing by a thing counts as seeing it
+  const MAX = small ? 30 : 60, GAP = small ? 46 : 42, NEAR = 70; // marks in the picture; pixels between two of them; metres within which standing by a thing counts as seeing it
   const C = (OW.crowd = { sets, shown: 0, held: 0 });
   C.join = (pins, o = {}) => { pins.crowd = o; pins.state = new Map(); sets.add(pins); const off = pins.off.bind(pins); pins.off = () => { sets.delete(pins); off(); }; return pins; };
   const many = (it, n) => { it.text0 = it.text; it.dark0 = it.dark; it.title0 = it.title; it.cluster = n; it.text = n > 99 ? '99+' : String(n); it.dark = true; it.title = n + ' things here'; }, single = it => { if (it.cluster) { it.text = it.text0; it.dark = it.dark0; it.title = it.title0; it.cluster = 0; } }; // one mark standing for several wears their number
