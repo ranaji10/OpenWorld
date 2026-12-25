@@ -12,6 +12,7 @@ Licence terms change. Look at the source's own page before you publish something
 |---|---|---|
 | Streets, buildings, water, woods | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL, credit required |
 | Map tiles | [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) | free, also for paid use; credit required |
+| The city in 3D, as photographed: Prague | [IPR Praha](https://geoportalpraha.cz/), photorealistic 3D model of 2023, read from the scene service `praha2023_merged_WM` on ArcGIS Online | CC BY 4.0; credit "© IPR Praha" |
 | Roof shapes, materials and storeys; rooms, corridors and doors inside houses | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, asked through the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) at overpass-api.de, overpass.private.coffee and overpass.openstreetmap.fr | ODbL, credit required; servers run by volunteers, fair use. The world asks one question at a time and keeps each answer for eight days |
 | Shape of the land | [Mapterhorn](https://mapterhorn.com/attribution), with [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) as backup | open data, credit required |
 | The Earth from far away | [NASA GIBS](https://earthdata.nasa.gov/gibs), Blue Marble | public domain |
