@@ -88,7 +88,7 @@
     let f = 1, q = 1, asks = [];
     const walk = (n, out) => {
       n.used = tick; OW.frame.toWorld(n.lat, n.lon, n.c[2], P); const c = OW.view.camera.position, d = Math.hypot(P[0] - c.x, P[1] - c.y, P[2] - c.z); ball.center.set(P[0], P[1], P[2]); ball.radius = n.r;
-      const vis = d < n.r * 1.2 || frustum.intersectsSphere(ball), size = d < n.r ? 1e9 : (2 * n.r * f) / d; // what is behind your back is kept coarser: it costs little, and a turn of the head finds something there
+      const vis = d < n.r * 1.2 || frustum.intersectsSphere(ball); n.vis = vis; const size = d < n.r ? 1e9 : (2 * n.r * f) / d; // what is behind your back is kept coarser: it costs little, and a turn of the head finds something there
       if (n.kids.length && size > n.th * q * (vis ? 1 : 3.2)) {
         if (kids(n)) { const mine = []; let all = true; for (const i of n.kids) if (!walk(nodes.get(i), mine)) all = false; if (all || n.state !== 2) { for (const k of mine) out.push(k); return all; } out.push(n); return true; } // not all the finer ones are here yet: this one stays for all of them
         if (n.state === 2) { out.push(n); return true; } return n.res === null; // its children are not known yet
@@ -105,14 +105,14 @@
         f = (innerHeight * OW.view.ratio) / (2 * Math.tan((cam.fov * G.D2R) / 2)); q = (small ? 1.9 : 1.35) / Math.max(0.55, OW.world.quality) * (cam.flight && cam.flight.t < 0.7 ? 1.8 : 1); // coarser on a weak card, and while rushing past
         const c3 = OW.view.camera; pm.multiplyMatrices(c3.projectionMatrix, c3.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); walk(root, show);
       }
-      const now = new Set(show); for (const n of shown) if (!now.has(n) && n.mesh) n.mesh.visible = false; for (const n of show) { n.mesh.visible = true; n.used = tick; } shown.clear(); fine = []; for (const n of show) { shown.add(n); if (n.r < FINE) fine.push(n); }
+      const now = new Set(show); for (const n of shown) if (!now.has(n) && n.mesh) n.mesh.visible = false; for (const n of show) { n.mesh.visible = true; n.used = tick; } shown.clear(); fine = []; for (const n of show) { shown.add(n); if (n.r < FINE || !n.vis) fine.push(n); }
       asks.sort((a, b) => a[0] - b[0]); let busy = jobs.size; for (const [, n] of asks) { if (busy >= (small ? 4 : 8)) break; if (want(n)) busy++; }
       for (const [id, j] of jobs) if (j.n.wanted < tick - 8) { j.n.w.postMessage({ type: 'drop', id }); } // nobody is waiting for it any more
       if (loaded > MAX && tick % 8 === 0) { const old = [...nodes.values()].filter(n => n.state === 2 && n.used < tick - 40 && !shown.has(n)).sort((a, b) => a.used - b.used); for (const n of old) { if (loaded <= MAX * 0.85) break; forget(n); } }
       this.n = show.length; this.waiting = asks.length + jobs.size; this.loaded = loaded; this.mb = bytes / 1048576;
     };
-    /* does a fine piece of the model stand over this spot right now? */
-    this.covers = (lat, lon) => { for (const n of fine) { const e = (lon - n.lon) * 111195 * Math.cos(n.lat * G.D2R), z = (n.lat - lat) * 111195, b = n.box; if (e >= b[0] && e <= b[2] && z >= b[1] && z <= b[3]) return true; } return false; };
+    /* What of the model stands over this spot right now? 2: a fine piece. 1: a coarse one that is out of the picture, so it does not matter. 0: a coarse one in the picture, or nothing */
+    this.covers = (lat, lon) => { let best = 0; for (const n of fine) { const e = (lon - n.lon) * 111195 * Math.cos(n.lat * G.D2R), z = (n.lat - lat) * 111195, b = n.box; if (e >= b[0] && e <= b[2] && z >= b[1] && z <= b[3]) { if (n.r < FINE) return 2; best = 1; } } return best; };
     this.off = () => { dead = true; for (const n of nodes.values()) if (n.mesh) forget(n); for (const w of workers) w.terminate(); URL.revokeObjectURL(src); for (const [, d] of arrived) if (d.bm) d.bm.close(); };
     this.ready = start().catch(e => { failed = String(e.message || e); dead = true; throw e; });
     Object.defineProperty(this, 'failed', { get: () => failed });
@@ -125,7 +125,7 @@
   const W = OW.world;
   const land = box => { const indoors = OW.indoor && OW.indoor.on; for (const t of W.tiles.values()) { if (!t.mesh) continue; let out = false; if (box && !indoors) { const dLon = 180 / 2 ** t.z, dLat = (t.S / 2 / 111195) * 1.05; out = t.lon - dLon > box[2] || t.lon + dLon < box[0] || t.lat - dLat > box[3] || t.lat + dLat < box[1]; } t.mesh.material.stencilFunc = out ? 519 : 517; } };
   const CORNERS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
-  const under = (c, x, z, city) => { const r = c.S * 0.085; for (const [i, j] of CORNERS) { const p = G.offset(c.lat, c.lon, x + i * r, -(z + j * r)); if (!city.covers(p[0], p[1])) return false; } return true; }; // the middle of a sixteenth of a block and four spots round it
+  const under = (c, x, z, city) => { const r = c.S * 0.085; let fine = false; for (const [i, j] of CORNERS) { const p = G.offset(c.lat, c.lon, x + i * r, -(z + j * r)), k = city.covers(p[0], p[1]); if (!k) return false; if (k === 2) fine = true; } return fine; }; // the middle of a sixteenth of a block and four spots round it: fine pieces over what of it can be seen
   const judge = city => { for (const c of W.cities.values()) { if (!c.ready) continue; if (c.cells) for (const q of c.cells) q.gone = !!city && under(c, q.mid.x, q.mid.z, city); for (const t of c.trees || []) t.gone = !!city && under(c, t.c.x, t.c.z, city); } };
   const clear = () => { for (const c of W.cities.values()) { if (c.cells) for (const q of c.cells) if (q.gone) q.m.visible = false; for (const t of c.trees || []) if (t.gone) t.near.visible = t.far.visible = false; } }; // every picture: the world decides afresh what it shows a few times a second
 

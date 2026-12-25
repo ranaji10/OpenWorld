@@ -418,9 +418,9 @@ void main() {
     let t = pick(things());
     if (!t) { const next = L.list.find(d => d.group === 'streams' && !d.own && !L.running.has(d.id) && !tried.has(d.id)); if (next) { tried.add(next.id); say('Opening ' + next.name); L.turnOn(next.id); for (let k = 0; k < 30 && !t && L.running.has(next.id); k++) { await OW.net.wait(400); t = pick(things(next.id)); } } }
     if (!t) { say('Nothing here that you have not seen yet'); return false; }
-    const back = G.distance(cam.lat, cam.lon, t.lat, t.lon) > 5 ? G.bearing(t.lat, t.lon, cam.lat, cam.lon) : cam.heading + 180, q = G.dest(t.lat, t.lon, back, t.flies ? 60 : 24);
+    const back = G.distance(cam.lat, cam.lon, t.lat, t.lon) > 5 ? G.bearing(t.lat, t.lon, cam.lat, cam.lon) : cam.heading + 180, q = G.dest(t.lat, t.lon, back, t.flies ? 60 : 12);
     say(t.title ? H.short(t.title, 40) : 'On the way'); if (OW.ui) { OW.ui.card(null); OW.ui.touched = true; }
-    OW.controls.flyTo({ lat: q[0], lon: q[1], agl: t.flies ? 30 + (t.up || 0) : 7, heading: (back + 180) % 360, pitch: t.flies ? -17 : -4, done: () => { OW.seen.add(t.key); const c = t.card && t.card(); if (c && OW.ui) OW.ui.card(c); } });
+    OW.controls.flyTo({ lat: q[0], lon: q[1], agl: t.flies ? 30 + (t.up || 0) : 3.2, heading: (back + 180) % 360, pitch: t.flies ? -17 : -3, done: () => { OW.seen.add(t.key); const c = t.card && t.card(); if (c && OW.ui) OW.ui.card(c); } });
     return true;
   }
 
