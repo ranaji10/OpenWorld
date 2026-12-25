@@ -100,7 +100,8 @@ void main() {
     let fly = [], mesh = null, geo = null, tex = null, at = null, look = null, paths = null;
     const build = items => {
       const placed = items.filter(i => isFinite(i.lat) && isFinite(i.lon) && Math.abs(i.lat) <= 90), tracks = items.filter(i => i.track);
-      fly = items.filter(i => !placed.includes(i) && !i.track).slice(-MAX).map((i, k, all) => { const t = Date.parse(i.at); return { ...i, born: isFinite(t) ? Math.min(t, Date.now()) : Date.now() - (all.length - k) * 3600000, h0: hash(i.id + '/a'), h1: hash(i.id + '/b') }; });
+      const before = new Map(fly.map(b => [b.id, b]));
+      fly = items.filter(i => !placed.includes(i) && !i.track).slice(-MAX).map((i, k, all) => { const t = Date.parse(i.at), o = before.get(i.id); return { ...i, born: isFinite(t) ? Math.min(t, Date.now()) : Date.now() - (all.length - k) * 3600000, h0: hash(i.id + '/a'), h1: hash(i.id + '/b'), up: o ? o.up : 0, roof: o ? o.roof : 0, tag: i.title || H.short(i.text, 44), sub: [i.by, H.date(i.at)].filter(Boolean).join(', ') }; }); // the words on its sign are worked out once, not twice a second
       signs.set(placed.map(i => ({ lat: i.lat, lon: i.lon, title: i.title || H.short(i.text, 40), sub: [i.by, H.date(i.at)].filter(Boolean).join(', '), it: i, card: () => (def.card || plainCard)(i) })));
       if (paths) paths.off(); paths = null; if (tracks.length) { paths = on.drape({ kind: 'shapes', order: 55, glow: 0.3 }); paths.shapes(H.shapes(tracks.map(i => ({ geometry: { type: 'LineString', coordinates: i.track.map(p => [p[1], p[0]]) }, properties: {} })), () => ({ line: '#ffd23a', px: 3.4, m: 4, halo: 'rgba(20,20,30,.8)' }))); }
       if (mesh) { OW.view.scene.remove(mesh); geo.dispose(); tex.dispose(); mesh = null; } if (!fly.length) return;
@@ -111,19 +112,27 @@ void main() {
       mesh = new T.Mesh(geo, OW.gfx.material({ vs: VS, fs: FS, side: T.DoubleSide, uniforms: { uTex: { value: tex }, uAtlas: { value: new T.Vector2(COLS, rows) } } })); mesh.frustumCulled = false; mesh.renderOrder = 9; OW.view.scene.add(mesh);
     };
     on.off(() => { if (mesh) { OW.view.scene.remove(mesh); geo.dispose(); tex.dispose(); } });
-    /* every frame: the near ones as butterflies; twice a second: all of them as signs you can click from any height */
-    let tick = 9, called = null; const a = [0, 0, 0];
+    /* every frame: the near ones as butterflies; twice a second: all of them as signs you can click from any height.
+       Among houses they keep above the roofs: a few at a time, each looks for the highest roof just around it. */
+    let tick = 9, called = null, turn = 0, chase = null; const a = [0, 0, 0], AROUND = [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]];
     on.frame(dt => {
       if (!fly.length) return; const now = Date.now(), here = on.get('where') === 'here'; let n = 0;
+      if (chase && !cam.flight) { const want = 30 + chase.b.up; chase.calm = OW.world.stats && OW.world.stats.waiting ? 0 : chase.calm + dt; if ((chase.t += dt) > 20 || chase.calm > 2 || cam.mode !== 'fly') chase = null; else if (Math.abs(cam.agl - want) > 0.3) { cam.h += (cam.ground + want - cam.h) * Math.min(1, dt * 6); cam.agl = Math.max(0.5, cam.h - cam.ground); } }
       if (!here) called = null; else if (!called || (!cam.flight && G.distance(called[0], called[1], cam.lat, cam.lon) > 320 + cam.agl)) called = [cam.lat, cam.lon]; // called butterflies catch up when you move on
       for (const b of fly) { if (called) { const r = 25 + 260 * Math.sqrt(b.h1), q = G.offset(called[0], called[1], Math.cos(b.h0 * 6.283) * r, Math.sin(b.h0 * 6.283) * r); b.lat = q[0]; b.lon = q[1]; b.far = 0; } else [b.lat, b.lon, b.far] = whereNow(b, home, now, km);
-        if (Math.abs(b.lat - cam.lat) < 0.08 && Math.abs(G.wrapLon(b.lon - cam.lon)) < 0.08 / Math.max(0.1, Math.cos(cam.lat * G.D2R)) && cam.agl < 6000) { const g = OW.world.heightAt(b.lat, b.lon); if (g !== null) b.g = g; OW.frame.toWorld(b.lat, b.lon, (b.g ?? cam.ground) + 5 + 9 * b.h1, a); at.array.set([a[0], a[1], a[2], 0.8 + 0.5 * b.h0], n * 4); look.array.set([b.cell[0], b.cell[1], b.h0, 0], n * 4); n++; } }
+        if (Math.abs(b.lat - cam.lat) < 0.08 && Math.abs(G.wrapLon(b.lon - cam.lon)) < 0.08 / Math.max(0.1, Math.cos(cam.lat * G.D2R)) && cam.agl < 6000) { const g = OW.world.heightAt(b.lat, b.lon); if (g !== null) b.g = g; b.up += (b.roof - b.up) * Math.min(1, dt * 1.2); OW.frame.toWorld(b.lat, b.lon, (b.g ?? cam.ground) + b.up + 5 + 9 * b.h1, a); const o = n * 4, A = at.array, K = look.array; A[o] = a[0]; A[o + 1] = a[1]; A[o + 2] = a[2]; A[o + 3] = 0.8 + 0.5 * b.h0; K[o] = b.cell[0]; K[o + 1] = b.cell[1]; K[o + 2] = b.h0; K[o + 3] = 0; n++; } }
       geo.instanceCount = n; at.needsUpdate = look.needsUpdate = true; tick += dt; if (tick < 0.5) return; tick = 0;
-      flock.set(fly.map(b => ({ lat: b.lat, lon: b.lon, title: b.title || H.short(b.text, 44), sub: [b.by, H.date(b.at)].filter(Boolean).join(', '), star: 0.15, card: () => { const c = (def.card || plainCard)(b), far = b.far > 2000 ? `${Math.round(b.far / 1000).toLocaleString('en')} km from ${home.name || 'home'}, after ${Math.max(1, Math.round((Date.now() - b.born) / DAY))} days on the wing` : ''; return { ...c, rows: [...(c.rows || []), ['Travelled', far]] }; } })));
+      turn = (turn + 1) % 5; if (cam.agl < 3000) fly.forEach((b, i) => { if (i % 5 !== turn || b.g == null || Math.abs(b.lat - cam.lat) > 0.012 || Math.abs(G.wrapLon(b.lon - cam.lon)) > 0.02) return; let top = b.g; for (const [de, dn] of AROUND) { const q = de || dn ? G.offset(b.lat, b.lon, de, dn) : [b.lat, b.lon], r = OW.world.buildingAt(q[0], q[1]); if (r && r.top > top) top = r.top; } b.roof = Math.min(150, top - b.g); });
+      flock.set(fly.map(b => ({ lat: b.lat, lon: b.lon, alt: 19 + b.up, title: b.tag, sub: b.sub, star: 0.15, card: () => { const c = (def.card || plainCard)(b), far = b.far > 2000 ? `${Math.round(b.far / 1000).toLocaleString('en')} km from ${home.name || 'home'}, after ${Math.max(1, Math.round((Date.now() - b.born) / DAY))} days on the wing` : ''; return { ...c, rows: [...(c.rows || []), ['Travelled', far]] }; } })));
       const near = fly.map(b => [G.distance(cam.lat, cam.lon, b.lat, b.lon), b]).sort((p, q) => p[0] - q[0])[0], dir = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(G.bearing(cam.lat, cam.lon, near[1].lat, near[1].lon) / 45) % 8], k = signs.items.length;
       on.nearest = near[1]; on.say(`${fly.length.toLocaleString('en')} butterfl${fly.length === 1 ? 'y' : 'ies'}${k ? ` and ${k.toLocaleString('en')} sign${k === 1 ? '' : 's'}` : ''}. The nearest is ${near[0] < 1500 ? 'right here' : `${near[0] < 20000 ? (near[0] / 1000).toFixed(1) : Math.round(near[0] / 1000).toLocaleString('en')} km to the ${dir}`}`);
     });
-    on.onChange((k, v) => { if (k === 'near' && on.nearest) OW.go({ lat: on.nearest.lat, lon: on.nearest.lon, agl: 45, pitch: -18 }); });
+    /* The nearest one: stop a little short of it and face it, because from straight above it is out of sight.
+       At the far end of a flight the ground is often still coarse and can be hundreds of metres out, so the
+       height is held over the ground as it comes into focus, until that is done or you touch anything. */
+    const letGo = () => { chase = null; }, TOUCH = ['pointerdown', 'wheel', 'keydown', 'touchstart'];
+    for (const e of TOUCH) addEventListener(e, letGo, true); on.off(() => { for (const e of TOUCH) removeEventListener(e, letGo, true); });
+    on.onChange((k, v) => { if (k !== 'near' || !on.nearest) return; const b = on.nearest, back = G.distance(cam.lat, cam.lon, b.lat, b.lon) > 5 ? G.bearing(b.lat, b.lon, cam.lat, cam.lon) : cam.heading + 180, q = G.offset(b.lat, b.lon, Math.sin(back * G.D2R) * 60, Math.cos(back * G.D2R) * 60); OW.go({ lat: q[0], lon: q[1], agl: 30 + b.up, heading: (back + 180) % 360, pitch: -17 }); chase = { b, t: 0, calm: 0 }; });
     on.every(def.every || 1800, async () => { const items = await def.load(on); build(items); if (!fly.length) on.count(signs.items.length, 'thing set down where it belongs', 'things set down where they belong'); });
   }
   const CONTROLS = () => [{ id: 'where', type: 'choice', label: 'The butterflies', value: 'far', options: [['far', 'are wherever their journey has taken them'], ['here', 'come to me']] }, { id: 'near', type: 'button', label: 'Take me to the nearest one', stop: 'Take me to the nearest one' }];
