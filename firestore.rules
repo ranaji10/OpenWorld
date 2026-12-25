@@ -1,0 +1,30 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Streams that people have woven into Open World.
+    // A public one is listed for every visitor. A private one can be read by its owner alone.
+    // Only somebody who is signed in can make one, and only its owner can change or remove it.
+    match /weaves/{id} {
+      function mine() {
+        return request.auth != null && resource.data.owner == request.auth.uid;
+      }
+      function sound(d) {
+        return d.keys().hasOnly(['owner', 'by', 'kind', 'ref', 'name', 'public', 'home', 'items', 'at'])
+          && d.owner == request.auth.uid
+          && d.by is string && d.by.size() <= 40
+          && d.kind is string && d.kind.size() <= 12
+          && d.ref is string && d.ref.size() <= 600
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.public is bool
+          && d.home is map
+          && d.at is number
+          && (!('items' in d) || (d.items is list && d.items.size() <= 300));
+      }
+      allow read: if resource.data.public == true || mine();
+      allow create: if request.auth != null && sound(request.resource.data);
+      allow update: if mine() && sound(request.resource.data);
+      allow delete: if mine();
+    }
+  }
+}

@@ -4,13 +4,15 @@ The real Earth in a browser window, built only from open data. Walk, fly, or pul
 
 **It is online: https://ranaji10.github.io/OpenWorld/**
 
-No account, no keys, no installation, no server. Everything is plain files in this folder.
+No installation and no server of its own: everything is plain files in this folder. You look around without an account. Only weaving in something of your own asks you to sign in.
 
 ## Open it
 
 Use the address above, or double-click `index.html` in this folder. You need an internet connection and a browser with graphics acceleration on. It was tested in Brave on Windows.
 
-A title comes first. Once the map behind it has unfolded, press **Enter**. You start above Dejvice in Prague, where this world began, with the weather, sun and moon of this very minute. From there the whole Earth is open. An address that somebody sent you skips the title and opens at its spot.
+A title comes first. Once the map behind it has unfolded, press **Enter**. You start above your own town, with the weather, sun and moon of this very minute. From there the whole Earth is open. An address that somebody sent you skips the title and opens at its spot.
+
+The world never asks where you are. It uses your browser's location only if you allowed that on an earlier visit. Otherwise it takes the town your internet address points to, and failing that the city your clock is set to. If nothing can be read, you start above Dejvice in Prague, where this world began.
 
 ## Move around
 
@@ -49,14 +51,14 @@ Wherever a country or city has opened its own data, the world uses it, and credi
 
 - **Time machine.** Old maps and photographs under your feet: Prague from 1791, France from 1756, Switzerland for every single year since 1844, western Germany from 1836, Vienna in 1938, Japan from 1945. Anywhere else it looks for old maps that volunteers have pinned to the ground on Wikimedia Commons. Where houses have dates, only those already built stand up.
 - **How old is each house?** From registers in Czechia, and from OpenStreetMap everywhere else. Amsterdam is complete.
-- **Aerial photo of this country**, on from the start. The national survey's own photo in 16 countries and territories, on the ground and on the roofs of the houses. Elsewhere a satellite shows the land from high up, and the drawn map takes over near the ground.
+- **Aerial photo of this country**, on from the start. The survey's own photo in 22 countries and territories, whole or in part, on the ground and on the roofs of the houses. Elsewhere a satellite shows the land from high up. Near the ground the drawn map takes over there, and bare land such as desert, rock and open country keeps the colours the satellite saw.
 - **Rings of growth**, **Where the water has been**, **The land without houses** and **Infrared eyes** work on the whole planet, and are sharper in Prague.
 - **River levels** in six countries, and the flow of any river on Earth by a click.
 - **Property boundaries** in six countries. **Live cameras** on three continents.
 
 ## Good switches to try first
 
-1. **AIgorithmic Butterfly Effect**, at the top. Each mark left in that artwork is a butterfly that set out from Prague. Choose *come to me*, or let it take you to the nearest one.
+1. **AIgorithmic Butterfly Effect**, the first of the *Streams woven in*, at the end of the list. Each mark left in that artwork is a butterfly that set out from Prague. Choose *come to me*, or let it take you to the nearest one.
 2. **Time machine**, then **Watch the place grow**. Try the signs to Paris, Bern and Tokyo.
 3. **Trams, buses and trains**, with **Street lamps** in the evening.
 4. **Edges of the continental plates** with **Earthquakes** and **Volcanoes**, from orbit.
@@ -67,17 +69,35 @@ Every switch shows its source, its licence and signs that take you to good spots
 
 ## Weave in a stream of your own
 
-A stream is any list that was never meant for a map: a feed, a table, notes, a walk you recorded. At the foot of **Streams woven in**, give the address of a feed or choose a file (RSS, Atom, JSON, CSV, GeoJSON, GPX or plain lines). You can also drop a file onto the world.
+A stream is anything of yours that was never meant for a map: your posts, your photos, the places you mapped, a feed, a note. Press **Sign in**, or **Weave something in** at the foot of *Streams woven in*, and sign in with Google. Then choose a way:
 
-- Things that carry a position are set down where they belong, and tracks are drawn on the ground.
-- Everything else becomes a butterfly, with a wing pattern drawn from its own words. At first they all stay around you. Let them go, and each one starts from where you stood on the day it was written, and wanders off at the pace of a real one.
-- Your stream is read by your browser and kept in your browser. Nothing is uploaded.
+| Way | What you give | What appears |
+|---|---|---|
+| Posts on Bluesky | a handle | a butterfly for every post |
+| Posts on Mastodon or Threads | a full account name, like `@name@mastodon.social` or `@name@threads.net` | a butterfly for every post |
+| Nature recorded on iNaturalist | a user name | every plant and animal where it was met |
+| Photos given to Wikimedia Commons | a user name | photos with a position stand there, the others fly |
+| Places mapped in OpenStreetMap | a user name | a sign wherever that person improved the map |
+| Articles worked on in Wikipedia | a user name, with the language in front for any but English: `cs:Name` | each article at the place it is about |
+| Music listened to, by ListenBrainz | a user name. ListenBrainz is an open diary of listening that Spotify and others can write into | a butterfly for every song |
+| Work done in the open on GitHub | a user name | a butterfly for whatever was pushed, opened and released lately |
+| A feed or a table on the web | the address of a blog, a podcast, a newsletter, a Google Sheet published to the web | placed where it carries a position, butterflies otherwise |
+| A note, left right here | a few words, and a link if you like | a sign at the spot you are looking at |
+| A file from this computer | RSS, Atom, JSON, CSV, GeoJSON, GPX or plain lines | the same as a feed. You can also drop the file onto the world |
+
+- **Private or public.** Each time you weave, you are asked who may see it. *Private* is for you alone, on every device you sign in on. *Public* puts it in the list of streams of every visitor, with a name of your choice beside it. You can change your mind at any time, where the stream is switched on and off, and you can take the stream out again there.
+- **What is kept.** For a stream from an account or an address, only the name or address you gave, the title, your choice of private or public, and the spot you stood on. The posts and photos themselves are read afresh from their home each time. Notes are kept as you wrote them. A file is never uploaded: it stays in the browser you chose it in.
+- **Things that carry a position** are set down where they belong, and tracks are drawn on the ground. **Everything else becomes a butterfly**, with a wing pattern drawn from its own words. At first they all stay around you. Let them go, and each one starts from where you stood on the day it was written, and wanders off at the pace of a real one.
+- **Your account** is your Google name and picture, nothing more. Under **Sign in** you can sign out, or delete the account together with everything you wove in.
+- **Instagram, Facebook, TikTok, LinkedIn and Spotify** let a page read what you posted there only after they have approved that page, and this one is not approved by any of them. Until then, ask them for the copy of your data that they must hand you, and weave in the files from that copy.
+
+A public stream appears for everybody at once, and nobody reads it first. Each one carries a button to tell the keeper of the site that something is wrong with it, which opens an issue in this repository. The owner of the site can remove any stream in the Firebase console.
 
 To build a stream into the world for everyone, add one block to `layers/streams.js`. The Butterfly Effect there is the example, and the tools are described at the top of `js/weave.js`.
 
 ## Good to know
 
-- **Two layers need a website.** *Weather balloons in flight* and *Railways in detail* refuse pages opened from a disk. They work at the address above.
+- **Some things need a website.** *Weather balloons in flight* and *Railways in detail* refuse pages opened from a disk, and so does Google's sign-in. They work at the address above.
 - **Starlink swarm** comes from a list that CelesTrak gives out once every two hours. If you clear the browser data in between, wait a little.
 - **What is real and what is not.** Streets, building outlines, terrain and everything in the layers are real data. So are roof shapes, wall and roof materials and heights wherever OpenStreetMap has them, and the rooms, doors and floors of the houses you can enter. Where an aerial photo is on, what you see on the ground and on the roofs is the photo itself: the roofs read it from straight above, so a tall house can wear its picture a few metres off. Over a photo the trees keep their leaves all year, because the photo was taken in summer. Invented to fill the gaps: facades and windows, the trees in parks, a roof shape where none is mapped, and the height of a house nobody has measured (it takes the usual height of the measured houses round it). Inside a house the height of a storey, the colours and the ceilings are invented, and a room without a mapped door gets one towards the corridor. A house without a mapped entrance gets one, and its sign says so. A butterfly's journey is invented too: only its words and its birthday are real.
 - **The far north and south.** The map data ends at 85 degrees, so you can fly to Svalbard and the coast of Antarctica but not stand on the poles.
@@ -103,6 +123,8 @@ All of it is in `css/style.css`, with the reasons written at the top.
 The folder is the website. It lives in the repository [ranaji10/OpenWorld](https://github.com/ranaji10/OpenWorld), and GitHub Pages serves the `main` branch as it is, at no cost. To publish a change, commit it to `main`. In `index.html`, every file name ends in `?v=` and a date: replace that date everywhere in the file when you publish, so returning visitors never get a mix of old and new files.
 
 `dev.html?b=<branch or commit>` runs the world from any other branch or commit, to try a change before it goes live.
+
+**Accounts and the shelf of streams** are the only part that is not a plain file. They live in a Firebase project, `open-world-earth`, on Google's no-cost Spark plan, which has no billing account and so cannot charge anything: if a free quota runs out, weaving pauses until the next day. Sign-in is Firebase Authentication with Google as the only provider. The streams are documents in Cloud Firestore, kept in the European Union. Who may read and write what is decided by the rules in `firestore.rules`; the copy in this folder is for reading, and the one that counts is published in the Firebase console. The block `firebase: { … }` in `index.html` only names the project. It is not a secret. To run a copy of this world with accounts of your own, create a Firebase project, switch on Google sign-in and Firestore, add your site's address to the authorised domains, publish the rules and put your project's block there. Without that block the world works as before and simply offers no sign-in.
 
 **Before you earn money from it**, open `index.html` and change `commercial: false` to `commercial: true`. That hides the eight layers whose sources are for personal or non-commercial use only, and takes the weather from a service that allows paid use:
 
@@ -144,8 +166,9 @@ A card can also hold a picture (`img: 'photos/bench.jpg'`), rows of facts and a 
 |---|---|
 | `index.html` | open this |
 | `layers/` | the switches, one file per group. `streams.js` holds the streams, `time.js` the time machine and its archives |
-| `js/` | the engine: streaming, drawing, sky, controls, markers, interface, `weave.js` for streams, `phys.js` for solid houses, `osm.js` and `indoor.js` for roofs and interiors |
-| `css/`, `fonts/`, `data/` | the look, the two typefaces, the icons, the star catalogue, the plate boundaries |
+| `js/` | the engine: streaming, drawing, sky, controls, markers, interface, `weave.js` for streams and the ways to weave, `me.js` for accounts, `near.js` for the town you start over, `phys.js` for solid houses, `osm.js` and `indoor.js` for roofs and interiors |
+| `css/`, `fonts/`, `data/` | the look, the two typefaces, the icons, the star catalogue, the plate boundaries, the city of every time zone |
+| `firestore.rules` | who may read and write the streams that people wove in, see *How it is published* |
 | `SOURCES.md` | every source with its licence, country by country where it matters |
 | `licences/` | licence texts of the code, fonts, icons and data inside this folder |
 | `dev.html` | runs a test build, see above |

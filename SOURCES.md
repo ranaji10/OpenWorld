@@ -15,10 +15,11 @@ Licence terms change. Look at the source's own page before you publish something
 | Roof shapes, materials and storeys; rooms, corridors and doors inside houses | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, asked through the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) at overpass-api.de, overpass.private.coffee and overpass.openstreetmap.fr | ODbL, credit required; servers run by volunteers, fair use. The world asks one question at a time and keeps each answer for eight days |
 | Shape of the land | [Mapterhorn](https://mapterhorn.com/attribution), with [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) as backup | open data, credit required |
 | The Earth from far away | [NASA GIBS](https://earthdata.nasa.gov/gibs), Blue Marble | public domain |
-| The ground and the roofs as photographed, on from the start | The aerial photo of the country you are over, listed under *Aerial photo of this country* below; elsewhere [Sentinel-2 cloudless by EOX](https://s2maps.eu) from high up | open, credited for each country; CC BY 4.0 |
+| The ground and the roofs as photographed, on from the start | The aerial photo of the country you are over, listed under *Aerial photo of this country* below; elsewhere [Sentinel-2 cloudless by EOX](https://s2maps.eu) from high up, and its colours on bare land near the ground | open, credited for each country; CC BY 4.0 |
 | Live weather \* | [Open-Meteo](https://open-meteo.com/) | CC BY 4.0, free service for non-commercial use |
 | Live weather, backup | [MET Norway](https://api.met.no/) | CC BY 4.0, also for paid use |
 | Place search and names | [Photon](https://photon.komoot.io/) by komoot, from OpenStreetMap | free, fair use |
+| The town you start over | Your browser's own location, only if you allowed it on an earlier visit. Otherwise the town your internet address points to, asked from [GeoJS](https://www.geojs.io/) and then from [BigDataCloud](https://www.bigdatacloud.com/free-api/free-reverse-geocoding-to-city-api); GeoJS works with GeoLite2 data created by [MaxMind](https://www.maxmind.com). Failing both, the city of your time zone, from the [IANA time zone database](https://www.iana.org/time-zones) in `data/zones.js` | free services without a key, fair use; public domain. Asking them shows them your internet address, as any request does. The answer is kept in your browser for twelve hours and sent nowhere |
 | Stars | [d3-celestial](https://github.com/ofrohn/d3-celestial) | BSD 3-Clause |
 
 
@@ -27,6 +28,26 @@ Licence terms change. Look at the source's own page before you publish something
 | Layer | Source | Terms |
 |---|---|---|
 | AIgorithmic Butterfly Effect \* | [AIgorithmic Butterfly Effect](https://ranaji10.github.io/aigorithmic-butterfly-effect/) | Wingbeats CC0; the lines and colours of 2021 CC BY-NC-SA 4.0 |
+
+What visitors weave in themselves is read from the place it lives, by one of these ways. It stays the work of whoever made it, on the terms of its home. The world shows it with its author and a link back.
+
+| Way | Read from | Terms |
+|---|---|---|
+| Posts on Bluesky | the public [Bluesky API](https://docs.bsky.app/docs/advanced-guides/api-directory), `public.api.bsky.app` | open to read without a key, fair use; each post is its author's |
+| Posts on Mastodon or Threads | the public API of the account's own server ([Mastodon API](https://docs.joinmastodon.org/api/)); Threads accounts that share to the open social web, through mastodon.social | open to read without a key, fair use; each post is its author's |
+| Nature recorded on iNaturalist | the [iNaturalist API](https://api.inaturalist.org/v1/docs/) | fair use; each record and photo carries the licence its observer chose, often CC BY-NC |
+| Photos given to Wikimedia Commons | the [Wikimedia Commons API](https://commons.wikimedia.org/w/api.php) | each photo has its own free licence, mostly CC BY-SA, named on its page |
+| Places mapped in OpenStreetMap | the [OpenStreetMap API](https://wiki.openstreetmap.org/wiki/API_v0.6), changesets | ODbL, credit required |
+| Articles worked on in Wikipedia | the [MediaWiki API](https://www.mediawiki.org/wiki/API:Main_page) of that language's Wikipedia | CC BY-SA 4.0 |
+| Music listened to | the [ListenBrainz API](https://listenbrainz.readthedocs.io/) | CC0 |
+| Work done in the open on GitHub | the [GitHub REST API](https://docs.github.com/en/rest/activity/events), public events | GitHub's terms; sixty questions an hour from one visitor |
+| A feed, a table or a file | the address or the file you give | whatever its publisher says |
+
+| Accounts and the shelf of streams | Run by | Terms |
+|---|---|---|
+| Signing in | [Firebase Authentication](https://firebase.google.com/docs/auth) with Google as the only way in. Google tells the page your name and picture | [Firebase terms](https://firebase.google.com/terms); no-cost Spark plan |
+| The streams people wove in | [Cloud Firestore](https://firebase.google.com/docs/firestore), kept in the European Union (`eur3`). The rules are in `firestore.rules` | the same |
+| The code that talks to both | [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk), fetched from Google only when somebody signs in or has signed in before | Apache 2.0 |
 
 ## Moving right now
 
@@ -172,17 +193,31 @@ Some layers use the best open source of whichever country or city you are in. Th
 | Austria | [basemap.at](https://basemap.at) | CC BY 4.0 |
 | Poland | [GUGiK](https://www.geoportal.gov.pl) | Open data, credit required |
 | Estonia | [Maa-amet](https://geoportaal.maaamet.ee) | Open data licence of the Estonian Land Board, credit required |
+| Portugal, the mainland | [Direção-Geral do Território](https://www.dgterritorio.gov.pt), orthophotos of 2025 | CC BY 4.0 |
+| Finland | [National Land Survey of Finland](https://www.maanmittauslaitos.fi/en), handed out by the volunteers of [Kapsi](https://kartat.kapsi.fi/) | CC BY 4.0; Kapsi's server is meant for personal projects, so a busy or paid site should fetch from the Survey itself |
+| Svalbard | [Norwegian Polar Institute](https://geodata.npolar.no) | CC BY 4.0 according to the record of this service at Geonorge. The same photo in the polar projection is CC BY-NC 4.0, so ask the Institute before any paid use |
 | Belgium: Flanders | [Digitaal Vlaanderen](https://www.vlaanderen.be/digitaal-vlaanderen) | Free open data licence of Flanders, credit required |
 | Belgium: Wallonia | [Service public de Wallonie](https://geoportail.wallonie.be) | Open data, credit required |
 | Germany: North Rhine-Westphalia | [Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw) | DL-DE Zero 2.0 |
 | Germany: Bavaria, Berlin, Brandenburg, Saxony, Hesse, Baden-Württemberg, Lower Saxony, Thuringia | The survey office of each state | Open data of each state (DL-DE or CC BY), credit required |
+| Germany: Hamburg | [Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung](https://www.hamburg.de/politik-und-verwaltung/behoerden/behoerde-fuer-stadtentwicklung-und-wohnen/aemter-und-landesbetrieb/landesbetrieb-geoinformation-und-vermessung) | DL-DE BY 2.0 |
+| Germany: Saxony-Anhalt | [GeoBasis-DE / LVermGeo LSA](https://www.lvermgeo.sachsen-anhalt.de) | DL-DE BY 2.0 |
+| Germany: Rhineland-Palatinate | [GeoBasis-DE / LVermGeoRP](https://lvermgeo.rlp.de) | DL-DE BY 2.0 |
+| Germany: Saarland | [LVGL Saarland](https://www.saarland.de/lvgl) | DL-DE BY 2.0 |
+| Germany: Mecklenburg-Vorpommern | [GeoBasis-DE / MV](https://www.laiv-mv.de) | CC BY 4.0 |
+| Italy: South Tyrol | [Autonomous Province of Bolzano](https://geoportal.buergernetz.bz.it), orthophoto of 2023 | CC BY 4.0 |
+| Sweden: Gothenburg | [City of Gothenburg](https://goteborg.se/wps/portal/start/kommun-o-politik/kommunfakta/oppna-data) | CC0 |
 | United States | [USGS](https://www.usgs.gov/programs/national-geospatial-program/national-map), NAIP | Public domain |
 | Japan | [GSI](https://maps.gsi.go.jp/development/ichiran.html), seamless photo | GSI terms: free with credit |
 | Taiwan | [NLSC](https://maps.nlsc.gov.tw) | Open Government Data License, credit required |
 | Hong Kong | [Lands Department](https://portal.csdi.gov.hk) | Free with credit |
 | Australia: New South Wales | [Spatial Services](https://www.spatial.nsw.gov.au) | CC BY 4.0 |
 | Australia: Queensland | [State of Queensland](https://www.qld.gov.au/environment/land/title/mapping) | CC BY 4.0 |
-| Everywhere else | [Sentinel-2 cloudless by EOX](https://s2maps.eu), Copernicus Sentinel data 2016 | CC BY 4.0 |
+| Argentina, where the survey's planes flew | [Instituto Geográfico Nacional](https://www.ign.gob.ar) | Open data of Argentina, credit required |
+| Canada: Toronto | [City of Toronto](https://open.toronto.ca) | Open Government Licence – Toronto. Contains information licensed under that licence |
+| Everywhere else, and under the photos that cover only part of a country | [Sentinel-2 cloudless by EOX](https://s2maps.eu), Copernicus Sentinel data 2016. From high up it is shown as it is. Near the ground the drawn map takes over, and land the map says nothing about keeps the satellite's colours | CC BY 4.0 |
+
+Tasmania, South Australia and the City of Buenos Aires also hand out sharp aerial photos, but not under an open licence (Tasmania's is CC BY-NC-ND), so the world does not use them.
 
 ### Time machine: old maps and photographs
 
@@ -249,7 +284,7 @@ House dates come from [IPR Praha](https://geoportalpraha.cz/en) in Prague (CC BY
 
 The AIgorithmic Butterfly Effect is read live from [its own site](https://ranaji10.github.io/aigorithmic-butterfly-effect/). Wingbeats are public domain (CC0). The lines of 2021 and the colours taken from its screenshots are CC BY-NC-SA 4.0, which is why the stream carries a star. Marks that were taken back there are skipped here.
 
-A stream you add yourself is read by your own browser and kept in your own browser. Nothing about it is sent anywhere else.
+What a visitor weaves in is read by that visitor's browser, straight from its home, each time the stream is switched on. Of a stream from an account or an address, the shelf keeps only the name or address that was given, the title, whether it is private or public, the name to show beside a public one, and the spot its owner stood on. Notes are kept as they were written, three hundred at most. A file is kept in the browser it was chosen in and sent nowhere. A private stream can be read by its owner alone; the rules that see to it are in `firestore.rules`.
 
 
 ## Code, fonts and icons inside this folder
@@ -263,5 +298,6 @@ A stream you add yourself is read by your own browser and kept in your own brows
 | [Old Standard TT](https://fonts.google.com/specimen/Old+Standard+TT) typeface by Alexey Kryukov | SIL Open Font Licence 1.1 |
 | [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) typeface by Lettersoup | SIL Open Font Licence 1.1 |
 | Plate boundaries in `data/plates.js`: Peter Bird (2003), converted by [Hugo Ahlenius, Nordpil](https://github.com/fraxen/tectonicplates) | Open Data Commons Attribution 1.0 |
+| The city of every time zone in `data/zones.js`, from `zone.tab` of the [IANA time zone database](https://www.iana.org/time-zones) | public domain |
 
 Their full texts are in `licences/`.
