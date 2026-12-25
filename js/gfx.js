@@ -430,8 +430,7 @@ void main() {
     const c = due, h = c.size / 2; c.at = c.want; c.sig = sig; c.t = now; f.toWorld(c.at[0], c.at[1], 0, tw); c.box.set(tw[0], tw[2], 1 / c.size);
     tc.left = tc.bottom = -h; tc.right = tc.top = h; tc.position.set(tw[0], tw[1] + 30000, tw[2]); tc.lookAt(tw[0], tw[1], tw[2]); tc.updateMatrixWorld(); tc.updateProjectionMatrix();
     const a = renderer.getClearAlpha(); renderer.getClearColor(was); renderer.setClearColor(0x000000, 0); U.uTop.value = 1;
-    renderer.setRenderTarget(c.rt); renderer.clear(); renderer.render(scene, tc); renderer.setRenderTarget(null);
-    U.uTop.value = 0; renderer.setClearColor(was, a);
+    try { renderer.setRenderTarget(c.rt); renderer.clear(); renderer.render(scene, tc); } finally { renderer.setRenderTarget(null); U.uTop.value = 0; renderer.setClearColor(was, a); } // whatever happens, the ground goes back to being drawn in full
   }
   const retop = () => { for (const c of TOPS) { c.at = null; c.sig = ''; c.box.set(1e9, 1e9, 1); } };
 

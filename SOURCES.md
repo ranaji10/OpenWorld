@@ -15,6 +15,7 @@ Licence terms change. Look at the source's own page before you publish something
 | Roof shapes, materials and storeys; rooms, corridors and doors inside houses | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, asked through the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) at overpass-api.de, overpass.private.coffee and overpass.openstreetmap.fr | ODbL, credit required; servers run by volunteers, fair use. The world asks one question at a time and keeps each answer for eight days |
 | Shape of the land | [Mapterhorn](https://mapterhorn.com/attribution), with [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) as backup | open data, credit required |
 | The Earth from far away | [NASA GIBS](https://earthdata.nasa.gov/gibs), Blue Marble | public domain |
+| The ground and the roofs as photographed, on from the start | The aerial photo of the country you are over, listed under *Aerial photo of this country* below; elsewhere [Sentinel-2 cloudless by EOX](https://s2maps.eu) from high up | open, credited for each country; CC BY 4.0 |
 | Live weather \* | [Open-Meteo](https://open-meteo.com/) | CC BY 4.0, free service for non-commercial use |
 | Live weather, backup | [MET Norway](https://api.met.no/) | CC BY 4.0, also for paid use |
 | Place search and names | [Photon](https://photon.komoot.io/) by komoot, from OpenStreetMap | free, fair use |
