@@ -73,7 +73,7 @@ To build a stream into the world for everyone, add one block to `layers/streams.
 
 ## How it is published
 
-The folder is the website. It lives in the repository [ranaji10/OpenWorld](https://github.com/ranaji10/OpenWorld), and GitHub Pages serves the `main` branch as it is, at no cost. To publish a change, commit it to `main`.
+The folder is the website. It lives in the repository [ranaji10/OpenWorld](https://github.com/ranaji10/OpenWorld), and GitHub Pages serves the `main` branch as it is, at no cost. To publish a change, commit it to `main`. In `index.html`, every file name ends in `?v=` and a date: replace that date everywhere in the file when you publish, so returning visitors never get a mix of old and new files.
 
 `dev.html?b=<branch or commit>` runs the world from any other branch or commit, to try a change before it goes live.
 
