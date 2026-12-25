@@ -53,7 +53,7 @@
 
   const P = [0, 0, 0], ball = new T.Sphere(), frustum = new T.Frustum(), pm = new T.Matrix4();
   const mlat = y => (2 * Math.atan(Math.exp(y / A)) - Math.PI / 2) * G.R2D;
-  const small = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4; // a phone, or little memory: fewer and lighter pieces
+  const small = matchMedia('(pointer: coarse)').matches; // a phone or a tablet: fewer and lighter pieces. (How much memory a device has is no guide: some browsers blur that figure on purpose.)
 
   /* one city's model, streamed while its layer is on */
   function City(def, on) {
@@ -98,7 +98,7 @@
     };
     this.frame = (dt, live) => {
       if (dead || !info) return;
-      for (let k = 0; k < 2 && arrived.length; k++) { const [n, d] = arrived.shift(); if (n.state === 1 && !dead) build(n, d); else if (d.bm) d.bm.close(); }
+      for (let k = 0; k < (dt > 0.03 ? 1 : 2) && arrived.length; k++) { const [n, d] = arrived.shift(); if (n.state === 1 && !dead) build(n, d); else if (d.bm) d.bm.close(); }
       clock += dt; if (clock < 0.12) return; clock = 0; tick++;
       const root = nodes.get(0); if (!root) return; const show = []; asks = [];
       if (live) {
