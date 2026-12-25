@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const OW = window.OW, T = THREE, G = OW.geo, H = OW.help, cam = OW.cam;
-  OW.group({ id: 'moving', name: 'Moving right now', color: '#f08a6b', mark: 'trail', open: true });
+  OW.group({ id: 'moving', name: 'Moving right now', color: '#f08a6b', mark: 'trail' });
 
   /* ---- simple vehicle shapes, nose towards -z, in metres ---- */
   const box = (w, h, l, y, z = 0) => { const g = new T.BoxGeometry(w, h, l); g.translate(0, y, z); return g; };

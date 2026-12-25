@@ -46,7 +46,7 @@
     for (const g of L.groups) {
       const items = L.list.filter(d => d.group === g.id).sort((a, b) => !!a.own - !!b.own); if (!items.length && !g.foot) continue; // what the world offers comes before what is yours
       const wrap = el('section', 'group'), head = el('button', 'head', `<b>${esc(g.name)}</b><em></em>`), list = el('div', 'list'); wrap.style.setProperty('--c', g.color); wrap.dataset.mark = g.mark; head.type = 'button';
-      const open = v => { wrap.classList.toggle('open', v); head.setAttribute('aria-expanded', v); }; head.onclick = () => open(!wrap.classList.contains('open')); open(!!g.open); wrap.open = open;
+      const open = v => { wrap.classList.toggle('open', v); head.setAttribute('aria-expanded', v); }; head.onclick = () => open(!wrap.classList.contains('open')); open(false); wrap.open = open; // every group starts closed: the list is a table of contents first
       const foot = g.foot ? g.foot() : null; if (foot) list.append(foot); // a group may end with a form of its own, and take new rows while the world runs
       g.row = d => { const r = el('div', 'row' + (d.own ? ' own' : '')), b = el('button', 'switch', `<i class="blaze"></i><span>${esc(d.name)}</span>${d.tag ? '<em></em>' : ''}`); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); b.title = d.about; b.onclick = () => { UI.touched = true; L.toggle(d.id); }; r.append(b); list.insertBefore(r, d.own ? foot : list.querySelector('.row.own') || foot); rows.set(d.id, { r, b, wrap, d, head }); }; // a stream says in a word whose it is and who may see it
       for (const d of items) g.row(d);
