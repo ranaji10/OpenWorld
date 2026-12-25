@@ -53,23 +53,11 @@ void main() {
     let t = 0, d = above(0), last = 0; for (let i = 0; i < 260; i++) { last = t; t += Math.max(1.2, Math.min(d * 0.6, 1e6)); d = above(t); if (d <= 0) { let a = last, b = t; for (let k = 0; k < 18; k++) { const m2 = (a + b) / 2; if (above(m2) > 0) a = m2; else b = m2; } return { ...geoAt(b), dist: b }; } if (t > 9e7 || (d > cam.h * 1.5 && ray.y > 0)) return null; } return null;
   };
 
-  let prev = performance.now(), slow = 0, fast = 0, frames = 0, since = prev, settled = false, landed = !m, ride = null;
-  /* The first height under the camera often comes from a coarse stand-in tile and can be hundreds of metres out.
-     So after arriving, from an address or at the end of a flight, the camera rides the ground until it has come
-     into focus or the visitor moves on. The view then opens at the height that was asked for. */
-  const riding = () => { ride = { g: cam.ground, lat: cam.lat, lon: cam.lon, t: 0, calm: 0 }; };
-  if (!m) riding(); // the first view of all, too
+  let prev = performance.now(), slow = 0, fast = 0, frames = 0, since = prev, settled = false, landed = !m;
   function frame(now) {
     requestAnimationFrame(frame); if (OW.paused || lost) { prev = now; return; } const dt = Math.min(0.25, (now - prev) / 1000); prev = now;
-    if (!landed) { const g = OW.world.heightAt(cam.lat, cam.lon); if (g !== null) { cam.ground = g; cam.h = g + agl0; landed = true; if (agl0 < 3) cam.mode = 'walk'; else riding(); } }
-    else {
-      const was = cam.h, flew = cam.flight; OW.controls.update(dt);
-      if (flew && !cam.flight && cam.mode === 'fly') riding();
-      else if (ride) {
-        if (cam.flight || cam.mode !== 'fly' || (ride.t += dt) > 60 || G.distance(ride.lat, ride.lon, cam.lat, cam.lon) > 0.5) ride = null;
-        else { if (cam.ground !== ride.g) { cam.h = was + cam.ground - ride.g; ride.g = cam.ground; cam.agl = Math.max(0.5, cam.h - cam.ground); } ride.calm = settled && !OW.world.stats.waiting ? ride.calm + dt : 0; if (ride.calm > 2) ride = null; }
-      }
-    }
+    if (!landed) { const g = OW.world.heightAt(cam.lat, cam.lon); if (g !== null) { cam.ground = g; cam.h = g + agl0; landed = true; if (agl0 < 3) cam.mode = 'walk'; } }
+    else OW.controls.update(dt);
     aim(); OW.sky.update(dt, cam, camera); OW.world.update(dt, cam); OW.layers.update(dt); OW.pins.update(dt); renderer.info.reset();
     OW.gfx.shadows(renderer, scene, camera.position, look, cam.agl, view.shadows); renderer.setRenderTarget(stage); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(flat, still); view.calls = renderer.info.render.calls; view.triangles = renderer.info.render.triangles;
     frames++; if (now - since > 1000) { view.fps = Math.round((frames * 1000) / (now - since)); frames = 0; since = now; tune(); if (OW.ui) OW.ui.second(); }
