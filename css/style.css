@@ -108,6 +108,7 @@ select { width: 100%; height: 34px; margin-top: 4px; padding: 0 10px; border: 1p
 
 /* ---- where you are: the caption of the picture ---- */
 #dock { position: fixed; left: var(--edge); bottom: calc(var(--foot, 22px) + 22px); max-width: calc(100vw - 2 * var(--edge) - 108px); display: flex; flex-direction: column; align-items: flex-start; gap: 22px; pointer-events: none; transition: transform .6s var(--ease); z-index: 2; }
+#dock::before { content: ""; position: absolute; left: calc(-1 * var(--edge)); bottom: calc(-1 * var(--foot, 22px) - 22px); width: min(820px, 100vw); height: 370px; background: radial-gradient(ellipse 100% 100% at 0 100%, rgba(18, 16, 14, .6) 0, rgba(18, 16, 14, .36) 42%, rgba(18, 16, 14, 0) 72%); pointer-events: none; z-index: -1; } /* a shade in the corner, so the caption reads on snow and on white squares too */
 #place { position: relative; max-width: min(680px, 100%); text-shadow: var(--lit); }
 #name { margin: 0; font: 400 42px/1.04 var(--serif); letter-spacing: -.005em; overflow-wrap: anywhere; transition: opacity .9s .5s; }
 #place.water #name, #place.water #title { font-style: italic; } /* as on a map: land upright, water in italics */

@@ -31,7 +31,7 @@
     ['McMurdo Station, Antarctica', 'for the far south', -77.8463, 166.6682, 2500, 500, 150, -14], ['Longyearbyen, Svalbard', 'for the far north', 78.2232, 15.6267, 2500, 500, 220, -12], ['Ilulissat Icefjord, Greenland', 'for icebergs leaving home', 69.2198, -51.0986, 5000, 900, 140, -12],
   ].map(([name, why, la, lo, back, agl, heading, pitch]) => { const r = heading * G.D2R, q = G.offset(la, lo, -Math.sin(r) * back, -Math.cos(r) * back); return { name, why, lat: q[0], lon: q[1], agl, heading, pitch }; });
   OW.places = { HOME, ORBIT, POOL };
-  OW.go = p => { UI.card(null); $('#tip').hidden = true; UI.touched = true; OW.controls.flyTo({ lat: p.lat, lon: p.lon, agl: p.agl ?? 220, heading: p.heading ?? cam.heading, pitch: p.pitch ?? -16, then: p.walk ? 'walk' : null }); };
+  OW.go = p => { UI.card(null); $('#tip').hidden = true; UI.touched = true; if (innerWidth < 820 && document.body.classList.contains('menu')) UI.sheet(false); /* on a narrow screen the layers step aside, so that you see where you are going */ OW.controls.flyTo({ lat: p.lat, lon: p.lon, agl: p.agl ?? 220, heading: p.heading ?? cam.heading, pitch: p.pitch ?? -16, then: p.walk ? 'walk' : null }); };
 
   /* a way to somewhere: an arrow showing which way it lies from where you look, what it is called, and how far it is */
   function sign(p, color, onGo) {
@@ -127,7 +127,7 @@
     new MutationObserver(() => $('#menu').setAttribute('aria-expanded', document.body.classList.contains('menu'))).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // a dropped file opens the sheet too (js/weave.js)
   }
   /* the layers slide in from the left, and out again */
-  UI.sheet = open => { document.body.classList.toggle('menu', open); if (open) setTimeout(() => $('#find').focus({ preventScroll: true }), 80); else OW.view.canvas.focus({ preventScroll: true }); };
+  UI.sheet = open => { document.body.classList.toggle('menu', open); if (!open) OW.view.canvas.focus({ preventScroll: true }); else if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#find').focus({ preventScroll: true }), 80); }; // on a phone the keyboard stays down until it is asked for
   /* day and night at this place across the 24 hours of the time line, from where the sun really stands */
   let dayKey = '';
   function daylight() {
@@ -155,7 +155,7 @@
   /* ---- inside a house, and beside a way into one (js/indoor.js) ---- */
   UI.inside = () => {
     const I = OW.indoor, h = $('#house'), e = $('#enter'); if (!I) return; const on = I.on;
-    if (on) { const n = on.levels.length, i = on.levels.indexOf(I.level), room = I.room && (I.room.name || I.room.what); h.hidden = false; e.hidden = true; $('#houseName').textContent = on.X.name || 'Indoors'; $('#houseFloor').textContent = (room ? room + ', floor ' : 'Floor ') + I.level; $('#floorUp').disabled = i >= n - 1; $('#floorDown').disabled = i <= 0; $('#floorUp').hidden = $('#floorDown').hidden = n < 2; return; }
+    if (on) { const n = on.levels.length, i = on.levels.indexOf(I.level), room = I.room && (I.room.name || I.room.what); h.hidden = false; e.hidden = true; $('#houseName').textContent = I.nameOf(on) || 'Indoors'; $('#houseFloor').textContent = (room ? room + ', floor ' : 'Floor ') + I.level; $('#floorUp').disabled = i >= n - 1; $('#floorDown').disabled = i <= 0; $('#floorUp').hidden = $('#floorDown').hidden = n < 2; return; }
     h.hidden = true; const w = UI.entered && !cam.flight && cam.agl < 30 && I.near ? I.way() : null; if (w && w.d < 40) { e.hidden = false; const t = 'Go in' + (w.name ? ': ' + w.name : ''); if (e.textContent !== t) e.textContent = t; } else e.hidden = true;
   };
 

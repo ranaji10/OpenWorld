@@ -34,7 +34,7 @@
     for (const e of els) {
       const t = e.tags || {};
       if (!t.indoor && !t.door && !t.entrance) { // what a house is called: best from its own outline, else from the library, station or museum in it
-        const q = e.bounds, lat = q ? (q.minlat + q.maxlat) / 2 : e.lat, lon = q ? (q.minlon + q.maxlon) / 2 : e.lon; if (t.name && lat !== undefined) cell.names.push({ lat, lon, name: t.name, rank: t.building ? 0 : q ? 1 : 2, size: q ? G.distance(q.minlat, q.minlon, q.maxlat, q.maxlon) : 0 }); continue;
+        const q = e.bounds, lat = q ? (q.minlat + q.maxlat) / 2 : e.lat, lon = q ? (q.minlon + q.maxlon) / 2 : e.lon; if (t.name && lat !== undefined) cell.names.push({ lat, lon, name: t.name, rank: (t.building ? 0 : q ? 1 : 2) + (t.wikidata || t.wikipedia ? 0 : 0.4), size: q ? G.distance(q.minlat, q.minlon, q.maxlat, q.maxlon) : 0 }); continue; // of several names in one house, the one the encyclopedias know is the name of the house
       }
       if (e.type === 'node') {
         if (!t.door && !t.entrance) continue; const w = parseFloat(t.width), lv = t.level !== undefined ? levelsOf(t.level) : [];
@@ -144,9 +144,11 @@
       }
       x.ways = cand.filter(w => w.p.ready && w.p.levels.includes(g) && (w.h === null || Math.abs(w.h + 0.12 - y0) <= 1.5)); // a door whose doorstep is far above or below this floor leads to another one
     }
-    // what the houses are called. A name that belongs to something much larger than the house (a campus) is not its name
-    for (const x of Xs.values()) x.named = 9;
-    for (const cell of I.cells.values()) if (cell.data) for (const n of cell.data.names) { let best = null, bd = n.rank === 2 ? 0.01 : 30; Ph.near(n.lat, n.lon, 30, -1e9, (c, b, x, z) => { const p = c.plans && c.plans[b]; if (!p || !p.X || p.gy === undefined) return; const d = W.inside(c, b, x, z) ? 0 : Ph.edge(c, b, x, z, N).d; if (d < bd) { bd = d; best = p; } }); if (best && n.rank < best.X.named && !(n.rank === 1 && n.size > best.r * 5)) { best.X.name = n.name; best.X.named = n.rank; } }
+    // What the houses are called. A name that belongs to something much larger than the house (a campus) is not its name.
+    // Each part keeps the name that lies in it; the whole house goes by the best of them (and of equally good ones, by that of the part with the most rooms)
+    for (const p of all) { p.name = ''; p.named = 9; }
+    for (const cell of I.cells.values()) if (cell.data) for (const n of cell.data.names) { let best = null, bd = n.rank >= 2 ? 0.01 : 30; Ph.near(n.lat, n.lon, 30, -1e9, (c, b, x, z) => { const p = c.plans && c.plans[b]; if (!p || !p.X || p.gy === undefined) return; const d = W.inside(c, b, x, z) ? 0 : Ph.edge(c, b, x, z, N).d; if (d < bd) { bd = d; best = p; } }); if (best && n.rank < best.named && !(n.rank >= 1 && n.rank < 2 && n.size > best.r * 5)) { best.name = n.name; best.named = n.rank; } }
+    for (const x of Xs.values()) { let top = null; for (const p of x.parts) if (p.name && (!top || p.named < top.named || (p.named === top.named && p.polys.length > top.polys.length))) top = p; x.name = top ? top.name : ''; }
     for (const p of all) { if (p.hidden && (!I.on || !I.on.X || p.X !== I.on.X)) shell(p, false); marks(p); }
   }
 
@@ -203,6 +205,8 @@
     p.ceilingAt = head => { if (!p.ready) return null; const c = head < fy(p, p.levels[0]) - 0.5 ? p.foot : fy(p, lvl(p, head - 2.4)) + p.X.hL - 0.1; return c >= head - 0.4 ? c : null; };
   }
   I.plan = (c, b) => { const a = c.plans; if (!a) return null; const p = a[b]; return p && p.ready ? p : null; };
+  /* what to call the part of a house you stand in or before: its own name if it has one, else that of the whole house */
+  I.nameOf = p => (p ? p.name || (p.X && p.X.name) || '' : '');
 
   /* ---- drawing ---- */
   /* Inside it is lamp light, the same at noon and at midnight: no sun comes through a roof. Walls are a little darker where they meet the floor, and long halls fall off into the distance */
@@ -231,7 +235,7 @@
     F.rooms.forEach((r, n) => { const t = TONE[r.kind] || TONE.room, v = 0.9 + 0.2 * (((Math.imul(r.id || n, 2654435761) >>> 0) % 1000) / 1000); lay(shapes[n + 1], tri[n + 1], y + (r.kind === 'room' ? 0.03 : r.kind === 'corridor' ? 0.02 : 0.012), true, [t[0] * v, t[1] * v, t[2] * v]); });
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(Nn), 3)); g.setAttribute('aTint', new T.BufferAttribute(new Float32Array(C), 3)); g.setAttribute('aRise', new T.BufferAttribute(new Float32Array(R), 1)); g.setIndex(ix); g.computeBoundingSphere();
     const group = new T.Group(), mesh = new T.Mesh(g, matIn()); mesh.renderOrder = -3; group.add(mesh); group.visible = false; OW.view.scene.add(group); OW.place(group, p.c.lat, p.c.lon, 0);
-    const items = []; for (const r of F.rooms) if (r.name || r.what) { const c = mid(r.xz); items.push({ ...geoAt(p, c[0], c[1], F.y + 2.1), icon: 'dot', size: 0.45, title: r.name || r.what, card: { title: r.name || r.what, sub: [r.name && r.what ? r.what : '', 'Floor ' + l, x.name].filter(Boolean).join(' · '), credit: '© OpenStreetMap contributors' } }); }
+    const items = []; for (const r of F.rooms) if (r.name || r.what) { const c = mid(r.xz); items.push({ ...geoAt(p, c[0], c[1], F.y + 2.1), icon: 'dot', size: 0.45, title: r.name || r.what, card: { title: r.name || r.what, sub: [r.name && r.what ? r.what : '', 'floor ' + l, I.nameOf(p)].filter(Boolean).join(', '), credit: '© OpenStreetMap contributors' } }); }
     const pins = items.length ? OW.pins.make({ color: '#f6cea0', noGhost: true, noStem: true, labelRange: 15 }).set(items) : null; if (pins) pins.group.visible = false;
     return { group, l, pins, stale: false };
   }
@@ -243,7 +247,7 @@
     for (const w of ways) {
       const h = w.h ?? x.y0, lo = Math.min(x.y0, h) - p.drop - 0.2, hi = Math.max(x.y0, h + 0.12) - p.drop + DOOR_H; plate(w, 0.05, w.w / 2 + 0.13, lo, hi + 0.13, [0.035, 0.032, 0.03]); plate(w, 0.08, w.w / 2, lo, hi, [1, 0.8, 0.56]);
       const kind = x.guessed ? 'No entrance is mapped for this house yet, so this way in was placed at the outer wall nearest to its rooms. ' : '';
-      items.push({ ...geoAt(p, w.x + w.nx * 0.6, w.z + w.nz * 0.6, Math.max(x.y0, h) + DOOR_H + 1.5, Math.max(x.y0, h) + DOOR_H), icon: 'door', size: 0.8, title: x.name ? 'Way in: ' + x.name : 'Way in', card: { title: x.name || 'A house you can walk into', text: `${kind}${x.rooms} rooms and corridors on ${x.levels.length} ${x.levels.length === 1 ? 'floor' : 'floors'} are mapped here. Walk in through the lit doorway; inside, the floor buttons take you up and down.`, credit: '© OpenStreetMap contributors' } });
+      items.push({ ...geoAt(p, w.x + w.nx * 0.6, w.z + w.nz * 0.6, Math.max(x.y0, h) + DOOR_H + 1.5, Math.max(x.y0, h) + DOOR_H), icon: 'door', size: 0.8, title: I.nameOf(p) ? 'Way in: ' + I.nameOf(p) : 'Way in', card: { title: I.nameOf(p) || 'A house you can walk into', text: `${kind}${x.rooms} rooms and corridors on ${x.levels.length} ${x.levels.length === 1 ? 'floor' : 'floors'} are mapped here. Walk in through the lit doorway; inside, the floor buttons take you up and down.`, credit: '© OpenStreetMap contributors' } });
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(Nn), 3)); g.setAttribute('aTint', new T.BufferAttribute(new Float32Array(C), 3)); g.setIndex(ix); g.computeBoundingSphere();
     const group = new T.Group(), mesh = new T.Mesh(g, matGate()); mesh.renderOrder = -1; group.add(mesh); OW.view.scene.add(group); OW.place(group, p.c.lat, p.c.lon, 0); p.gate = { group };
@@ -285,7 +289,7 @@
     }
     I.near = near; I.room = null;
     if (on) { on.c.frame.toWorld(cam.lat, cam.lon, 0, tmp); for (const r of on.polys) if (r.lv.includes(I.level) && inPoly(r.xz, tmp[0], tmp[2])) { I.room = r; if (r.kind === 'room') break; } }
-    const s = (on ? on.X.name + '|' + I.level + '|' + on.levels.join() + '|' + (I.room ? I.room.name || I.room.what : '') : '') + '/' + (near ? near.k : ''); if (s !== sig) { sig = s; if (OW.ui && OW.ui.inside) OW.ui.inside(); }
+    const s = (on ? I.nameOf(on) + '|' + I.level + '|' + on.levels.join() + '|' + (I.room ? I.room.name || I.room.what : '') : '') + '/' + (near ? near.k : ''); if (s !== sig) { sig = s; if (OW.ui && OW.ui.inside) OW.ui.inside(); }
   };
   /* to another floor of the house you are in: the same spot if it is free there, else the nearest free one */
   I.floor = step => {
@@ -294,7 +298,7 @@
   };
   /* the nearest way in of the house beside you (or of the one you are in), with the spots just inside and just outside it */
   I.way = () => {
-    const p = I.on || I.near; if (!p) return null; let best = null, bd = 1e9; for (const w of p.X.ways) { const d = G.distance(cam.lat, cam.lon, w.lat, w.lon); if (d < bd) { bd = d; best = w; } } return best && { w: best, d: bd, name: p.X.name, guessed: p.X.guessed };
+    const p = I.on || I.near; if (!p) return null; let best = null, bd = 1e9; for (const w of p.X.ways) { const d = G.distance(cam.lat, cam.lon, w.lat, w.lon); if (d < bd) { bd = d; best = w; } } return best && { w: best, d: bd, name: I.nameOf(best.p), guessed: p.X.guessed };
   };
   /* step through it: in if you are outside, out if you are inside */
   I.step = () => {

@@ -32,7 +32,7 @@
     cam.flight = { t: 0, time: o.time || clamp(1.3 + Math.log(1 + d / 400) * 0.52 + climb * 0.28, 1.4, 8.5), a: [cam.lat, cam.lon], b: [o.lat, o.lon], h0, h1, lift, head: cam.heading, turn, p0: cam.pitch, p1: o.pitch ?? cam.pitch, then: o.then, done: o.done, g0: cam.ground };
     if (OW.ui) OW.ui.mode();
   };
-  C.stop = () => { if (cam.flight) { const f = cam.flight; cam.flight = null; if (f.then === 'walk' && cam.agl < 40) cam.mode = 'walk'; if (OW.ui) OW.ui.mode(); } };
+  C.stop = () => { cam.hold = null; if (cam.flight) { const f = cam.flight; cam.flight = null; if (f.then === 'walk' && cam.agl < 40) cam.mode = 'walk'; if (OW.ui) OW.ui.mode(); } };
   /* change only the height, keeping what you look at in view */
   C.rise = agl => {
     if (agl <= 3) return C.setMode('walk');
@@ -78,9 +78,13 @@
       if (t >= 1) { // set down: if that is inside a wall, the nearest free spot (walking) or the roof (flying)
         cam.flight = null; cam.fall = 0; if (f.then === 'walk') cam.mode = 'walk';
         if (cam.agl < 400) { if (cam.mode === 'walk') Ph.escape(cam, cam.h - EYE + 0.45, cam.h + 0.2, Ph.walkR); else { const top = Ph.within(cam.lat, cam.lon, cam.h - Ph.flyR, cam.h + Ph.flyR); if (top !== null) cam.h = top + EYE; } }
+        if (cam.mode === 'fly' && f.h1 < 60000) cam.hold = f.h1; // see below
         if (f.done) f.done(); if (OW.ui) OW.ui.mode();
       }
     } else {
+      /* At the far end of a flight the ground is often still a coarse stand-in and can be hundreds of metres out. Until it has
+         come into focus, or you touch anything, you are kept at the height above the ground that the flight was for. */
+      if (cam.hold) { if (keys.size || touch.x || touch.y || touch.up || Math.abs(zoom) > 0.0004 || cam.mode !== 'fly') cam.hold = null; else if (g !== null) { const want = g + cam.hold; if (Ph.within(cam.lat, cam.lon, want - Ph.flyR, want + Ph.flyR) !== null) cam.hold = null; else { cam.h = Math.max(cam.h + (want - cam.h) * Math.min(1, dt * 6), g + EYE); if ((W.heightZ >= 11 || W.settled) && Math.abs(want - cam.h) < 0.3) cam.hold = null; } } } // not into a house that stands there: its roof decides then
       const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.fast;
       const fwd = clamp(k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + touch.y, -1, 1), side = clamp(k('KeyD') - k('KeyA') + touch.x, -1, 1), up = clamp(k('KeyE') + k('Space') - k('KeyQ') - k('KeyC') + touch.up, -1, 1), turn = k('ArrowRight') - k('ArrowLeft');
       cam.heading = (cam.heading + turn * 70 * dt + 360) % 360;
