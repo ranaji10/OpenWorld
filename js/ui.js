@@ -42,18 +42,19 @@
 
   /* ---- layers ---- */
   function buildLayers() {
-    const box = $('#layers');
+    const box = $('#layers'); L.groups.sort((a, b) => !!a.last - !!b.last); // a group that asks to stand last does: the streams
     for (const g of L.groups) {
-      const items = L.list.filter(d => d.group === g.id); if (!items.length && !g.foot) continue;
+      const items = L.list.filter(d => d.group === g.id).sort((a, b) => !!a.own - !!b.own); if (!items.length && !g.foot) continue; // what the world offers comes before what is yours
       const wrap = el('section', 'group'), head = el('button', 'head', `<b>${esc(g.name)}</b><em></em>`), list = el('div', 'list'); wrap.style.setProperty('--c', g.color); wrap.dataset.mark = g.mark; head.type = 'button';
       const open = v => { wrap.classList.toggle('open', v); head.setAttribute('aria-expanded', v); }; head.onclick = () => open(!wrap.classList.contains('open')); open(!!g.open); wrap.open = open;
       const foot = g.foot ? g.foot() : null; if (foot) list.append(foot); // a group may end with a form of its own, and take new rows while the world runs
-      g.row = d => { const r = el('div', 'row'), b = el('button', 'switch', `<i class="blaze"></i><span>${esc(d.name)}</span>`); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); b.title = d.about; b.onclick = () => { UI.touched = true; L.toggle(d.id); }; r.append(b); list.insertBefore(r, foot); rows.set(d.id, { r, b, wrap, d, head }); };
+      g.row = d => { const r = el('div', 'row' + (d.own ? ' own' : '')), b = el('button', 'switch', `<i class="blaze"></i><span>${esc(d.name)}</span>${d.tag ? '<em></em>' : ''}`); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); b.title = d.about; b.onclick = () => { UI.touched = true; L.toggle(d.id); }; r.append(b); list.insertBefore(r, d.own ? foot : list.querySelector('.row.own') || foot); rows.set(d.id, { r, b, wrap, d, head }); }; // a stream says in a word whose it is and who may see it
       for (const d of items) g.row(d);
       wrap.append(head, list); box.append(wrap);
     }
     UI.addLayer = d => { const g = L.groups.find(q => q.id === d.group); if (g && g.row && !rows.has(d.id)) { g.row(d); UI.row(d.id); } };
-    UI.dropLayer = id => { const x = rows.get(id); if (x) { x.r.remove(); rows.delete(id); tally(); } };
+    UI.dropLayer = id => { const x = rows.get(id); if (x) { x.r.remove(); rows.delete(id); const n = x.wrap.querySelectorAll('.row.on').length; x.head.querySelector('em').textContent = n ? n + ' on' : ''; x.wrap.classList.toggle('lit', n > 0); tally(); } };
+    UI.show = id => { const x = rows.get(id); if (!x) return; x.wrap.open(true); UI.sheet(true); x.r.scrollIntoView({ block: 'nearest' }); }; // bring a switch into view: the one somebody has just woven in
     $('#find').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.body.classList.toggle('finding', !!q); for (const { r, d, wrap } of rows.values()) { const hit = !q || (d.name + ' ' + d.about + ' ' + d.source[0]).toLowerCase().includes(q); r.hidden = !hit; } for (const w of document.querySelectorAll('.group')) { const any = [...w.querySelectorAll('.row')].some(r => !r.hidden); w.hidden = !any; w.classList.toggle('match', !!q && any); } };
     $('#alloff').onclick = () => { for (const id of [...L.running.keys()]) L.turnOff(id); };
   }
@@ -67,8 +68,9 @@
   }
   UI.row = id => {
     const x = rows.get(id); if (!x) return; const { r, b, d, wrap, head } = x, on = L.running.has(id); b.setAttribute('aria-checked', on); r.classList.toggle('on', on); const old = r.querySelector('.more'); if (old) old.remove();
+    const tag = b.querySelector('em'); if (tag) tag.textContent = d.tag();
     if (on) {
-      wrap.open(true); const m = el('div', 'more'); m.append(el('p', 'note', '')); m.append(el('p', 'about', esc(d.about))); for (const c of d.controls) m.append(control(d, c));
+      const m = el('div', 'more'); // the group is not opened for you: the list starts closed and stays as you left it. Its head says how many are on m.append(el('p', 'note', '')); m.append(el('p', 'about', esc(d.about))); for (const c of d.controls) m.append(control(d, c));
       if (d.go) { const gs = [].concat(d.go); for (const g of gs) m.append(sign({ why: '', ...g })); }
       m.append(el('p', 'src', `<a href="${esc(d.source[1])}" target="_blank" rel="noopener">${esc(d.source[0])}</a>, ${esc(d.licence)}${d.personal ? '. <b>Personal use only</b>' : ''}`)); r.append(m); const run = L.running.get(id); if (run) UI.note(id, run.note, run.tone);
     }
@@ -108,7 +110,7 @@
   };
   /* the address bar always holds the spot you are at and the layers that are on, so any view can be bookmarked or sent to a friend */
   let shared = '';
-  const share = () => { const on = [...L.running.keys()].join(','), usual = on === (OW.start || []).join(','); if (cam.flight || !OW.world.started || !OW.view.settled || !(UI.touched || OW.controls.used() || !usual)) return; const h = `#${cam.lat.toFixed(5)},${cam.lon.toFixed(5)},${cam.agl < 100 ? cam.agl.toFixed(1) : Math.round(cam.agl)},${Math.round(cam.heading)},${Math.round(cam.pitch)}${usual ? '' : '&on=' + on}`; /* the layers are named whenever they differ from what is on at the start, also when none is on */ if (h === shared) return; shared = h; try { history.replaceState(null, '', location.href.split('#')[0] + h); } catch (e) { /* some browsers refuse this for pages opened from disk */ } };
+  const share = () => { const on = [...L.running.keys()].filter(id => { const d = L.byId.get(id); return !d || !d.shared || d.shared(); }).join(','), usual = on === (OW.start || []).join(','); if (cam.flight || !OW.world.started || !OW.view.settled || !(UI.touched || OW.controls.used() || !usual)) return; const h = `#${cam.lat.toFixed(5)},${cam.lon.toFixed(5)},${cam.agl < 100 ? cam.agl.toFixed(1) : Math.round(cam.agl)},${Math.round(cam.heading)},${Math.round(cam.pitch)}${usual ? '' : '&on=' + on}`; /* the layers are named whenever they differ from what is on at the start, also when none is on */ if (h === shared) return; shared = h; try { history.replaceState(null, '', location.href.split('#')[0] + h); } catch (e) { /* some browsers refuse this for pages opened from disk */ } };
   addEventListener('hashchange', () => { if (location.hash === shared) return; const m = /^#(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash); if (m && Math.abs(+m[1]) <= 90) OW.go({ lat: +m[1], lon: G.wrapLon(+m[2]), agl: +(m[3] || 200), heading: +(m[4] || 0), pitch: +(m[5] || -15) }); });
 
   /* ---- how high you are: a scale of the heights worth stopping at, from the street to orbit ---- */
@@ -124,9 +126,11 @@
     pad.onpointerdown = e => { id = e.pointerId; pad.setPointerCapture(id); OW.controls.stop(); move(e); }; pad.onpointermove = e => { if (e.pointerId === id) move(e); }; pad.onpointerup = pad.onpointercancel = end;
     for (const b of document.querySelectorAll('#lift button')) { const v = +b.dataset.v; b.onpointerdown = e => { b.setPointerCapture(e.pointerId); OW.controls.stop(); OW.controls.touch.up = v; }; b.onpointerup = b.onpointercancel = () => (OW.controls.touch.up = 0); }
     $('#menu').onclick = () => UI.sheet(!document.body.classList.contains('menu')); $('#shut').onclick = () => UI.sheet(false);
+    $('#who').onclick = () => OW.weave.loom('me'); $('#who').hidden = !(OW.me && OW.me.can); if (OW.me) OW.me.watch(UI.who); UI.who(); // who is signed in, and the way to sign in (js/me.js)
     $('#photo').onclick = () => { UI.touched = true; L.toggle('aerial'); OW.view.canvas.focus({ preventScroll: true }); }; $('#photo').hidden = !L.byId.has('aerial'); // the ground as a plane photographed it, or as a drawn map
     new MutationObserver(() => $('#menu').setAttribute('aria-expanded', document.body.classList.contains('menu'))).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // a dropped file opens the sheet too (js/weave.js)
   }
+  UI.who = () => { const b = $('#who'), u = OW.me && OW.me.user; b.textContent = u ? u.name.split(/\s+/)[0] : 'Sign in'; b.title = u ? 'Your account and what you wove in' : 'Sign in to weave in streams of your own'; b.classList.toggle('in', !!u); };
   /* the layers slide in from the left, and out again */
   UI.sheet = open => { document.body.classList.toggle('menu', open); if (!open) OW.view.canvas.focus({ preventScroll: true }); else if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#find').focus({ preventScroll: true }), 80); }; // on a phone the keyboard stays down until it is asked for
   /* day and night at this place across the 24 hours of the time line, from where the sun really stands */

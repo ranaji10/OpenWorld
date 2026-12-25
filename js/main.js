@@ -15,9 +15,11 @@
   /* #lat,lon,height above ground,heading,pitch opens the world at that spot */
   const m = /^#(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash); let agl0 = cam.agl; if (m && Math.abs(+m[1]) <= 90) { cam.lat = Math.max(-84.9, Math.min(84.9, +m[1])); cam.lon = G.wrapLon(+m[2]); agl0 = +(m[3] || 200); cam.heading = +(m[4] || 0); cam.pitch = +(m[5] || -15); cam.ground = 0; cam.h = agl0; cam.agl = agl0; bootSay('Unfolding the map'); }
   view.linked = !!m; if (OW.intro) OW.intro.on = !view.linked; // opened from a shared address: go straight there, without the title
+  /* No address to go by: the world opens over the visitor's own town, if anything says which that is (js/near.js). A
+     visitor in or near Prague, and one about whom nothing can be told, gets the view the world has always opened with. */
+  const hover = p => { if (!p || G.distance(p.lat, p.lon, cam.lat, cam.lon) < 15000) return bootSay('Unfolding the map of Dejvice'); cam.lat = p.lat; cam.lon = G.wrapLon(p.lon); agl0 = 420; cam.heading = 20; cam.pitch = -22; cam.ground = 0; cam.h = agl0; cam.agl = agl0; view.near = p; bootSay(p.name ? 'Unfolding the map of ' + p.name : 'Unfolding the map of where you are'); const n = document.getElementById('name'), w = document.getElementById('where'); if (n) n.textContent = p.name || ''; if (w) w.textContent = ''; };
   /* The aerial photo is on from the start. An address that names its layers (&on=..., which may be empty) gets exactly those instead. */
   const START = (OW.start = ['aerial']), named = /[#&]on=([\w,-]*)/.exec(location.hash), wanted = (named ? named[1].split(',') : START).filter(Boolean).slice(0, 12), early = wanted.filter(id => START.includes(id)); // other layers named in the address are switched on once the ground is there
-  OW.frame = new G.Frame(cam.lat, cam.lon);
 
   /* The picture is drawn to one side first, at a size that follows what the graphics card can keep up with, and then
      copied to the screen. On the way it gets what film gets: soft edges (FXAA, a tenth of the cost of hardware smoothing
@@ -127,7 +129,6 @@ void main() {
   }
   view.tune = { knobs: KNOBS, state: () => ({ scale: view.scale, bloom: view.bloom, shadows: view.shadows, quality: OW.world.quality, trial: trial && trial.k.id }) };
 
-  view.aim = aim; OW.sky.init(scene); OW.controls.init(canvas); OW.ui.init(); aim();
   /* while the first pieces of map are on their way, the graphics card prepares every program it will need */
   async function warm() {
     const g = OW.gfx.warm(); scene.add(g);
@@ -136,7 +137,9 @@ void main() {
     } catch (e) { console.info('warm-up skipped', e && e.message); }
     scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
-  OW.world.init().then(async () => { began = performance.now(); cam.h = cam.ground + agl0; OW.here.update(); const w = warm(); requestAnimationFrame(frame); await w; }, e => { bootSay('The map server did not answer. Check your connection and reload the page.'); boot.classList.add('stuck'); console.error(e); });
+  const begin = () => { OW.frame = new G.Frame(cam.lat, cam.lon); view.aim = aim; OW.sky.init(scene); OW.controls.init(canvas); OW.ui.init(); aim();
+    OW.world.init().then(async () => { began = performance.now(); cam.h = cam.ground + agl0; OW.here.update(); const w = warm(); requestAnimationFrame(frame); await w; }, e => { bootSay('The map server did not answer. Check your connection and reload the page.'); boot.classList.add('stuck'); console.error(e); }); };
+  if (m || !OW.near) begin(); else OW.near.then(hover, () => hover(null)).then(begin); // the answer is waited for a moment at most, and usually is there before this file has loaded
   /* markers are painted on a sheet with the same lettering as the page: paint them again once it has arrived */
   Promise.all([document.fonts.load('700 30px "Sofia Sans"'), document.fonts.ready]).then(() => OW.pins.redraw()).catch(() => {});
 })();
