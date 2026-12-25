@@ -35,5 +35,9 @@
     e.p.then(() => { e.busy = false; if (!keep) mem.delete(k); }, () => mem.delete(k)); mem.set(k, e); return e.p;
   }
   setTimeout(() => store('readwrite', s => { const c = s.openCursor(); c.onsuccess = () => { const q = c.result; if (q) { if (Date.now() - q.value.t > 9 * 86400000) q.delete(); q.continue(); } }; return c; }), 8000);
-  OW.net = { json: (u, o) => get(u, { ...o, as: 'json' }), text: (u, o) => get(u, { ...o, as: 'text' }), blob: (u, o) => get(u, { ...o, as: 'blob' }), buffer: (u, o) => get(u, { ...o, as: 'buffer' }), wait };
+  /* a notebook that survives reloads, for answers that are not tied to one address: recall gives null if nothing fresh enough is written there */
+  const notes = new Map();
+  async function recall(key, keep) { const m = notes.get(key); if (m && Date.now() - m.t < keep * 1000) return m.v; const old = await store('readonly', s => s.get('note:' + key)); if (old && Date.now() - old.t < keep * 1000) { notes.set(key, old); return old.v; } return null; }
+  function remember(key, v) { const e = { t: Date.now(), v }; notes.set(key, e); if (notes.size > 400) notes.delete(notes.keys().next().value); store('readwrite', s => s.put(e, 'note:' + key)); }
+  OW.net = { json: (u, o) => get(u, { ...o, as: 'json' }), text: (u, o) => get(u, { ...o, as: 'text' }), blob: (u, o) => get(u, { ...o, as: 'blob' }), buffer: (u, o) => get(u, { ...o, as: 'buffer' }), wait, recall, remember };
 })();

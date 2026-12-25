@@ -505,7 +505,10 @@ OW.workerMain = function () {
     return [out, move];
   }
 
-  /* ------------------------------------------------------------------ job: city */
+  /* ------------------------------------------------------------------ job: city
+     Outlines, heights, building parts and wall colours come from the map tile. Roof shapes, roof heights and materials
+     come from OpenStreetMap wherever somebody has written them down (the page fetches those and hands them in as `tags`).
+     Where nobody has, the roof is a guess that fits the outline and the part of the world. */
   class Grow { // typed array that grows
     constructor(T, n) { this.T = T; this.a = new T(n); this.n = 0; }
     need(k) { if (this.n + k > this.a.length) { const b = new this.T(Math.max(this.a.length * 2, this.n + k)); b.set(this.a); this.a = b; } }
@@ -514,8 +517,43 @@ OW.workerMain = function () {
   const FACADE = [[222, 205, 170], [214, 190, 150], [226, 214, 190], [205, 196, 178], [196, 180, 160], [219, 199, 176], [186, 178, 164], [208, 184, 160], [231, 222, 203], [200, 205, 186], [214, 176, 142], [190, 168, 150], [224, 196, 188]];
   const MODERN = [[188, 188, 184], [203, 201, 195], [170, 173, 174], [214, 211, 204], [178, 170, 158], [156, 160, 163]];
   const TILE = [[150, 78, 54], [138, 70, 50], [160, 90, 62], [128, 66, 50], [143, 84, 64]], DARK = [[104, 98, 92], [118, 112, 105], [92, 88, 84], [128, 121, 112]];
-  const NAMED = { white: [235, 233, 228], black: [52, 50, 48], grey: [150, 149, 146], gray: [150, 149, 146], red: [160, 78, 62], brown: [128, 96, 72], beige: [214, 200, 170], yellow: [222, 196, 128], tan: [205, 176, 136], sand: [214, 194, 150], blue: [104, 128, 160], green: [120, 146, 110], orange: [204, 136, 84], cream: [230, 218, 190], pink: [214, 170, 164], silver: [180, 182, 184], maroon: [120, 62, 56] };
-  const colour = c => { if (!c) return null; c = String(c).toLowerCase(); if (NAMED[c]) return NAMED[c]; if (/^#[0-9a-f]{6}$/.test(c)) return [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)); if (/^#[0-9a-f]{3}$/.test(c)) return [1, 2, 3].map(i => parseInt(c[i] + c[i], 16)); return null; };
+  const NAMED = { white: [235, 233, 228], black: [52, 50, 48], grey: [150, 149, 146], gray: [150, 149, 146], red: [160, 78, 62], brown: [128, 96, 72], beige: [214, 200, 170], yellow: [222, 196, 128], tan: [205, 176, 136], sand: [214, 194, 150], blue: [104, 128, 160], green: [120, 146, 110], orange: [204, 136, 84], cream: [230, 218, 190], pink: [214, 170, 164], silver: [180, 182, 184], maroon: [120, 62, 56], darkgrey: [98, 98, 98], darkgray: [98, 98, 98], lightgrey: [196, 196, 194], lightgray: [196, 196, 194], darkred: [128, 56, 48], darkbrown: [92, 68, 52], lightbrown: [176, 140, 108], darkgreen: [72, 100, 76], lightblue: [164, 190, 208], darkblue: [58, 74, 110], gold: [198, 164, 84], ivory: [236, 230, 212], khaki: [190, 178, 132], olive: [128, 128, 84], salmon: [222, 150, 128], turquoise: [96, 170, 168], purple: [124, 96, 140], violet: [140, 110, 160] };
+  const colour = c => { if (!c) return null; c = String(c).toLowerCase().replace(/[\s_-]/g, ''); if (NAMED[c]) return NAMED[c]; if (/^#[0-9a-f]{6}$/.test(c)) return [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)); if (/^#[0-9a-f]{3}$/.test(c)) return [1, 2, 3].map(i => parseInt(c[i] + c[i], 16)); return null; };
+  /* what roofs and walls are made of, as a colour */
+  const ROOFMAT = { roof_tiles: [150, 82, 58], tile: [150, 82, 58], tiles: [150, 82, 58], clay: [156, 90, 62], slate: [78, 82, 90], metal: [150, 154, 158], metal_sheet: [150, 154, 158], zinc: [158, 163, 168], tin: [160, 162, 165], copper: [102, 150, 128], concrete: [158, 156, 150], tar_paper: [70, 68, 66], bitumen: [70, 68, 66], asphalt: [84, 82, 80], asphalt_shingle: [92, 86, 80], gravel: [150, 146, 138], eternit: [124, 126, 128], fibre_cement: [124, 126, 128], thatch: [176, 150, 98], reed: [176, 150, 98], glass: [150, 176, 190], acrylic_glass: [150, 176, 190], grass: [112, 140, 84], wood: [128, 100, 72], shingle: [110, 96, 80], shingles: [110, 96, 80], stone: [140, 136, 128], plastic: [200, 200, 196], solar_panels: [40, 48, 70] };
+  const WALLMAT = { brick: [158, 96, 76], bricks: [158, 96, 76], concrete: [172, 170, 164], glass: [140, 168, 184], mirror: [140, 168, 184], wood: [150, 118, 86], timber_framing: [222, 210, 186], stone: [176, 168, 152], masonry: [176, 168, 152], sandstone: [204, 180, 136], limestone: [214, 204, 180], cement_block: [168, 166, 160], metal: [168, 172, 176], steel: [160, 164, 168], marble: [226, 222, 214], clay: [190, 150, 110], adobe: [190, 150, 110], mud: [178, 140, 104], reed: [180, 154, 104], plastic: [210, 210, 206], vinyl: [214, 212, 204] };
+  /* How roofs usually look in a part of the world: the share of small houses with a pitched roof, how steep it is, and
+     the colours of roofs and walls. This is invented, and only used where nobody has mapped the roof. */
+  function region(lat, lon) {
+    const WARM = [[226, 214, 190], [214, 200, 172], [236, 228, 210], [200, 186, 160], [222, 206, 176]], PALE = [[190, 180, 164], [176, 168, 154], [150, 144, 134], [206, 198, 182]];
+    if (lat > 34 && lat < 72 && lon > -12 && lon < 45) {
+      if ((lat > 50.5 && lon < 8) || lat > 54.5) return { pitch: 0.9, steep: 0.84, roof: [[92, 90, 94], [110, 104, 100], [128, 84, 66], [84, 86, 92], [140, 86, 62]], flat: DARK, wall: FACADE.concat([[158, 100, 80], [170, 112, 88], [146, 92, 76]]) }; // the north-west and north: slate, dark tile, brick
+      if (lat < 44.5) return { pitch: 0.84, steep: 0.46, roof: [[186, 116, 80], [176, 104, 72], [196, 128, 92], [168, 98, 70]], flat: PALE, wall: FACADE.concat(WARM) }; // the south: pale terracotta at a low pitch
+      return { pitch: 0.93, steep: 0.8, roof: TILE, flat: DARK, wall: FACADE }; // the middle: red and brown tile
+    }
+    if (lat > 24 && lat < 72 && lon > -170 && lon < -50) return { pitch: 0.9, steep: 0.56, roof: [[88, 84, 80], [104, 96, 88], [74, 74, 76], [120, 104, 90], [96, 84, 76]], flat: [[120, 118, 114], [150, 146, 140], [92, 90, 88], [180, 178, 172]], wall: [[214, 208, 196], [186, 176, 160], [160, 104, 84], [200, 200, 196], [176, 170, 158], [150, 150, 146], [222, 214, 196], [146, 96, 80]] }; // North America: shingles, siding and brick
+    if (lat > 30 && lat < 46 && lon > 124 && lon < 146) return { pitch: 0.86, steep: 0.56, roof: [[84, 90, 100], [70, 74, 82], [104, 108, 114], [120, 92, 76], [60, 76, 96]], flat: [[150, 150, 148], [126, 126, 124], [176, 176, 172]], wall: [[214, 210, 200], [196, 190, 178], [180, 176, 168], [226, 222, 212], [168, 158, 142]] }; // Japan and Korea: grey and blue tile
+    if (lat > 10 && lat < 40 && lon > -18 && lon < 78) return { pitch: 0.06, steep: 0.4, roof: [[176, 110, 80], [150, 146, 138]], flat: [[214, 204, 184], [200, 190, 170], [224, 216, 198], [186, 178, 162]], wall: WARM }; // from Morocco to Pakistan: flat and pale
+    if (Math.abs(lat) < 24) return { pitch: 0.72, steep: 0.38, roof: [[150, 96, 76], [132, 134, 136], [164, 120, 92], [110, 112, 116], [170, 166, 158]], flat: PALE, wall: WARM.concat([[236, 234, 226], [206, 220, 214], [230, 206, 190]]) }; // the tropics: sheet metal and tile at a low pitch
+    if (lat < -24) return { pitch: 0.88, steep: 0.48, roof: [[150, 92, 70], [110, 110, 112], [132, 132, 130], [96, 92, 90], [170, 100, 76]], flat: DARK, wall: FACADE.concat([[158, 100, 80]]) }; // the far south
+    return { pitch: 0.6, steep: 0.6, roof: [[120, 110, 100], [96, 98, 102], [140, 96, 76], [108, 120, 104], [130, 60, 52]], flat: DARK, wall: FACADE };
+  }
+  /* the many ways people write a roof shape, and what is drawn for each */
+  const SHAPE = { flat: 'flat', gabled: 'gabled', pitched: 'gabled', gable: 'gabled', double_gabled: 'gabled', gabled_row: 'gabled', hipped: 'hipped', hip: 'hipped', side_hipped: 'hipped', crosspitched: 'hipped', quadruple_saltbox: 'hipped', 'half-hipped': 'halfhip', half_hipped: 'halfhip', side_half_hipped: 'halfhip', 'hipped-and-gabled': 'halfhip', pyramidal: 'pyramidal', pyramid: 'pyramidal', cone: 'pyramidal', conical: 'pyramidal', skillion: 'skillion', lean_to: 'skillion', 'lean-to': 'skillion', monopitch: 'skillion', gambrel: 'gambrel', mansard: 'mansard', dome: 'dome', onion: 'onion', round: 'round', barrel: 'round', saltbox: 'saltbox', double_saltbox: 'gabled', sawtooth: 'flat', many: 'inset', complex: 'inset' };
+  const COMPASS = { n: 0, nne: 22.5, ne: 45, ene: 67.5, e: 90, ese: 112.5, se: 135, sse: 157.5, s: 180, ssw: 202.5, sw: 225, wsw: 247.5, w: 270, wnw: 292.5, nw: 315, nnw: 337.5 };
+  const num = s => { const v = parseFloat(String(s || '').replace(',', '.')); return isFinite(v) ? v : 0; };
+  /* the answer of OpenStreetMap, one building per line: lat|lon|building|building:part|roof:shape|roof:height|roof:levels|roof:orientation|roof:direction|roof:colour|roof:material|building:material|building:levels|height|min_height */
+  function readTags(text, x, y, s, ext) {
+    const rows = [];
+    for (const line of String(text).split('\n')) {
+      const f = line.split('|'); if (f.length < 5) continue; const lat = +f[0], lon = +f[1]; if (!isFinite(lat) || !isFinite(lon) || (!lat && !lon)) continue;
+      const sn = Math.sin((Math.max(-85, Math.min(85, lat)) * PI) / 180), tx = ((lon / 360 + 0.5) * s - x) * ext, ty = ((0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * PI)) * s - y) * ext; if (tx < -ext * 0.1 || ty < -ext * 0.1 || tx > ext * 1.1 || ty > ext * 1.1) continue;
+      const d = String(f[8] || '').trim().toLowerCase();
+      rows.push({ tx, ty, b: (f[2] || '').trim(), shape: SHAPE[String(f[4] || '').trim().toLowerCase()], rh: num(f[5]), rl: num(f[6]), across: /across/.test(f[7] || ''), dir: d === '' ? null : COMPASS[d] !== undefined ? COMPASS[d] : isFinite(parseFloat(d)) ? parseFloat(d) : null, rcol: colour(f[9]) || ROOFMAT[String(f[10] || '').trim().toLowerCase()] || null, glassy: /glass/.test(f[10] || ''), bmat: String(f[11] || '').trim().toLowerCase(), levels: num(f[12]), h: num(f[13]), minh: num(f[14]) });
+    }
+    return rows;
+  }
+  const ringHas = (r, x, y) => { let hit = false; for (let i = 0, n = r.length - 2, j = n - 2; i < n; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit; } return hit; };
 
   /* move every corner inwards by d; null if the shape would fold over */
   function inset(X, Z, n, d, sign) {
@@ -530,47 +568,93 @@ OW.workerMain = function () {
     for (let i = 0; i < n; i++) { const q = (i + 1) % n; if ((ox[q] - ox[i]) * (X[q] - X[i]) + (oz[q] - oz[i]) * (Z[q] - Z[i]) <= 0) return null; }
     return [ox, oz];
   }
+  /* the tightest upright box round an outline: its middle, its long direction (u), half its length (L) and half its width (Wd) */
+  function boxOf(X, Z) {
+    const n = X.length, E = []; let best = null;
+    for (let i = 0; i < n; i++) { const e = (i + 1) % n, dx = X[e] - X[i], dz = Z[e] - Z[i], l = Math.hypot(dx, dz); if (l > 0.3) E.push([l, dx / l, dz / l]); }
+    E.sort((p, q) => q[0] - p[0]); if (!E.length) E.push([1, 1, 0]);
+    for (const [, ux, uz] of E.slice(0, 10)) { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let i = 0; i < n; i++) { const a = X[i] * ux + Z[i] * uz, b = Z[i] * ux - X[i] * uz; if (a < a0) a0 = a; if (a > a1) a1 = a; if (b < b0) b0 = b; if (b > b1) b1 = b; } const ar = (a1 - a0) * (b1 - b0); if (!best || ar < best.ar - 1e-6) best = { ar, ux, uz, a0, a1, b0, b1 }; }
+    let { ux, uz, a0, a1, b0, b1 } = best, L = (a1 - a0) / 2, Wd = (b1 - b0) / 2, vx = -uz, vz = ux; const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2, cx = ca * ux + cb * vx, cz = ca * uz + cb * vz;
+    if (Wd > L) { const t = [ux, uz]; ux = vx; uz = vz; vx = -t[0]; vz = -t[1]; const q = L; L = Wd; Wd = q; }
+    return { cx, cz, ux, uz, vx, vz, L: Math.max(L, 0.2), Wd: Math.max(Wd, 0.2), ar: Math.max(best.ar, 0.01) };
+  }
+  /* a roof face as height = a*x + b*z + c, written along (su) and across (sv) the box: h0 over the middle */
+  const face = (B, su, sv, h0) => { const a = su * B.ux + sv * B.vx, b = su * B.uz + sv * B.vz; return [a, b, h0 - a * B.cx - b * B.cz]; };
+  /* The faces of a roof of flat planes over a box. The roof is everywhere the lowest of them. e: height of the eaves, r: rise. */
+  function facesOf(shape, B, e, r, seed) {
+    const { L, Wd } = B, s = r / Wd;
+    if (shape === 'gabled') return [face(B, 0, s, e + r), face(B, 0, -s, e + r)];
+    if (shape === 'hipped') { const s2 = Math.max(s, r / L); return [face(B, 0, s, e + r), face(B, 0, -s, e + r), face(B, s2, 0, e + s2 * L), face(B, -s2, 0, e + s2 * L)]; }
+    if (shape === 'halfhip') return [face(B, 0, s, e + r), face(B, 0, -s, e + r), face(B, s, 0, e + r * 0.5 + s * L), face(B, -s, 0, e + r * 0.5 + s * L)];
+    if (shape === 'gambrel') { const b = Wd * 0.3, s2 = r / (Wd + 1.5 * b), s1 = 2.5 * s2, top = e + s1 * b + s2 * (Wd - b); return [face(B, 0, s1, e + s1 * Wd), face(B, 0, -s1, e + s1 * Wd), face(B, 0, s2, top), face(B, 0, -s2, top)]; }
+    if (shape === 'saltbox') { const o = Wd * 0.33 * (seed < 0.5 ? 1 : -1), sa = r / (Wd + o), sb = r / (Wd - o); return [face(B, 0, sa, e + sa * Wd), face(B, 0, -sb, e + sb * Wd)]; }
+    if (shape === 'round') { const out = []; for (let k = 0; k < 6; k++) { const f = (PI * (k + 0.5)) / 6, c = Math.cos(f), sn = Math.sin(f); out.push(face(B, 0, (-r * c) / (Wd * sn), e + r / sn)); } return out; }
+    return null;
+  }
+  /* cut an outline along a line, keeping the side where a*x + b*z + c >= 0. Each point is [x, z, flag]; the flag says
+     whether the edge that starts there runs along the house's own outline (and so needs a piece of wall under it) */
+  function cut(P, a, b, c) {
+    const n = P.length, out = [];
+    for (let i = 0; i < n; i++) {
+      const A = P[i], B = P[(i + 1) % n], da = a * A[0] + b * A[1] + c, db = a * B[0] + b * B[1] + c;
+      if (da >= -1e-9) { out.push(A); if (db < -1e-9) { const t = da / (da - db); out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, 0]); } }
+      else if (db >= -1e-9) { const t = da / (da - db); out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2]]); }
+    }
+    return out;
+  }
+  const tidy = P => { const out = []; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; if (Math.hypot(P[i][0] - q[0], P[i][1] - q[1]) > 1e-4) out.push(P[i]); } return out.length >= 3 ? out : null; }; // drops corners that fell onto the next one
 
-  async function city({ x, y }) {
+  async function city({ x, y, tags }) {
     const z = 14, [T, D] = await Promise.all([vector(z, x, y), dem(15, x * 2, y * 2)]);
     const s = 2 ** z, put = local(z, x, y), L = T.layers.building, ext = L ? L.extent : 4096, mpu = (2 * PI * R * Math.cos(latOf((y + 0.5) / s))) / s / ext;
-    const lat = (latOf((y + 0.5) / s) * 180) / PI, lon = ((x + 0.5) / s) * 360 - 180;
+    const lat = (latOf((y + 0.5) / s) * 180) / PI, lon = ((x + 0.5) / s) * 360 - 180, RG = region(lat, lon);
     const high = (mx, my) => hAt(D, mx, my);
     let y0 = 1e9; for (let j = 0; j <= 16; j++) for (let i = 0; i <= 16; i++) y0 = Math.min(y0, high((x + i / 16) / s, (y + j / 16) / s)); y0 = Math.floor(y0) - 12;
 
     const U = 20; // stored as steps of 5 cm
     const pos = new Grow(Int16Array, 400000), nrm = new Grow(Int8Array, 400000), uvs = new Grow(Int16Array, 200000), col = new Grow(Uint8Array, 400000), idx = new Grow(Uint32Array, 300000);
     const ring = new Grow(Float32Array, 60000), info = new Grow(Float32Array, 24000), start = [0];
+    const hole = new Grow(Float32Array, 8000), hstart = [0], hown = [0], solid = new Grow(Float32Array, 16000), roofp = new Grow(Float32Array, 8000);
     let vtx = 0; const tmp = [0, 0, 0];
-    const oldWorld = lat > 34 && lat < 60 && lon > -12 && lon < 42;
     const V = (px, py, pz, base, nx, ny, nz, st, u, v, c, seed) => {
+      pos.need(4); nrm.need(4); uvs.need(2); col.need(4);
       let a = pos.a, i = pos.n; a[i] = px * U; a[i + 1] = py * U; a[i + 2] = pz * U; a[i + 3] = base * U; pos.n += 4;
       a = nrm.a; i = nrm.n; a[i] = nx * 127; a[i + 1] = ny * 127; a[i + 2] = nz * 127; a[i + 3] = st; nrm.n += 4;
       a = uvs.a; i = uvs.n; a[i] = u * 64; a[i + 1] = v * 64; uvs.n += 2;
       a = col.a; i = col.n; a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; a[i + 3] = seed * 255; col.n += 4;
       return vtx++;
     };
-    const tri = (a, b, c) => { const i = idx.n; idx.a[i] = a; idx.a[i + 1] = b; idx.a[i + 2] = c; idx.n += 3; };
+    const tri = (a, b, c) => { idx.need(3); const i = idx.n; idx.a[i] = a; idx.a[i + 1] = b; idx.a[i + 2] = c; idx.n += 3; };
 
     const jobs = [];
     if (L) for (const f of L.feats) {
       if (f.p.hide_3d) continue;
       const tag = colour(f.p.colour), H = f.p.render_height > 0 ? f.p.render_height : 5, lift = f.p.render_min_height > 0 ? f.p.render_min_height : 0;
-      if (lift < H) for (const poly of T.geom(f)) { const o = poly[0], cell = (v => (v < 0 ? 0 : v > 3 ? 3 : v)); jobs.push([Math.abs(area2(o) / 2) * mpu * mpu * H, poly, tag, H, lift, cell(Math.floor((o[0] / ext) * 4)) + 4 * cell(Math.floor((o[1] / ext) * 4))]); }
+      if (lift < H) for (const poly of T.geom(f)) { const o = poly[0], cell = (v => (v < 0 ? 0 : v > 3 ? 3 : v)); jobs.push([Math.abs(area2(o) / 2) * mpu * mpu * H, poly, tag, H, lift, cell(Math.floor((o[0] / ext) * 4)) + 4 * cell(Math.floor((o[1] / ext) * 4)), null]); }
+    }
+    // what OpenStreetMap says about roofs: each line goes to the outline its point falls in, and of stacked parts to the one whose height fits
+    if (tags && jobs.length) {
+      const rows = readTags(tags, x, y, s, ext), G = 48, cells = new Map(), key = (i, j) => j * G + i;
+      jobs.forEach((j, n) => { const b = j[1].box; for (let q = Math.max(0, Math.floor((b[1] / ext) * G)); q <= Math.min(G - 1, Math.floor((b[3] / ext) * G)); q++) for (let p = Math.max(0, Math.floor((b[0] / ext) * G)); p <= Math.min(G - 1, Math.floor((b[2] / ext) * G)); p++) { const k = key(p, q); let l = cells.get(k); if (!l) cells.set(k, (l = [])); l.push(n); } });
+      for (const r of rows) {
+        const l = cells.get(key(Math.floor((r.tx / ext) * G), Math.floor((r.ty / ext) * G))); if (!l) continue; let best = -1, bs = 1e9;
+        for (const n of l) { const j = jobs[n], poly = j[1], b = poly.box; if (r.tx < b[0] || r.tx > b[2] || r.ty < b[1] || r.ty > b[3] || !ringHas(poly[0], r.tx, r.ty)) continue; let inHole = false; for (let q = 1; q < poly.length; q++) if (ringHas(poly[q], r.tx, r.ty)) inHole = true; if (inHole) continue; const sc = (r.h ? Math.abs(j[3] - r.h) : 0) + (r.minh ? Math.abs(j[4] - r.minh) : j[4] ? 4 : 0) + Math.abs(area2(poly[0])) * 1e-9; if (sc < bs) { bs = sc; best = n; } }
+        if (best >= 0 && (!jobs[best][6] || (r.shape && !jobs[best][6].shape))) jobs[best][6] = r;
+      }
     }
     jobs.sort((a, b) => a[5] - b[5] || b[0] - a[0]);
     // per cell: where its triangles start, and where the big, the middle and all buildings end; then its box
     const cells = new Uint32Array(64), boxes = new Float32Array(96); for (let i = 0; i < 16; i++) { boxes.set([1e9, 1e9, 1e9, -1e9, -1e9, -1e9], i * 6); }
     let at = -1;
     {
-      for (const [size, poly, tag, H, lift, cell] of jobs) {
+      for (const [size, poly, tag, H, lift, cell, row] of jobs) {
         while (at < cell) { at++; cells.fill(idx.n, at * 4, at * 4 + 4); }
         const o = poly[0]; let cx = 0, cy = 0, per = 0; const cnt = o.length / 2 - 1;
         for (let i = 0; i < cnt; i++) { cx += o[i * 2]; cy += o[i * 2 + 1]; }
         cx /= cnt; cy /= cnt; if (cx < 0 || cy < 0 || cx >= ext || cy >= ext) continue;
         let ar = 0; for (const r of poly) { ar += area2(r) / 2; for (let i = 2; i < r.length; i += 2) per += Math.hypot(r[i] - r[i - 2], r[i + 1] - r[i - 1]); }
         ar *= mpu * mpu; per *= mpu; if (ar < 6) continue;
-        const gx = Math.round((x + cx / ext) * 65536), gy = Math.round((y + cy / ext) * 65536), seed = hash(gx, gy), seed2 = hash(gy, gx + 7);
+        const gx = Math.round((x + cx / ext) * 65536), gy = Math.round((y + cy / ext) * 65536), seed = hash(gx, gy), seed2 = hash(gy, gx + 7), seed3 = hash(gx + 3, gy + 11);
         // corners in metres, and the ground under them
         const RX = [], RZ = []; let lo = 1e9, sum = 0, m = 0;
         for (const r of poly) {
@@ -578,23 +662,46 @@ OW.workerMain = function () {
           for (let i = 0; i < n; i++) { const mx = (x + r[i * 2] / ext) / s, my = (y + r[i * 2 + 1] / ext) / s, h = high(mx, my); put(mx, my, 0, tmp, 0); X[i] = tmp[0]; Z[i] = tmp[2]; if (h < lo) lo = h; sum += h; m++; }
           RX.push(X); RZ.push(Z);
         }
-        const mean = sum / m, drop = (RX[0][0] ** 2 + RZ[0][0] ** 2) / (2 * R), base = lo - drop - y0, eave0 = mean - drop - y0 + H, foot = lift ? mean - drop - y0 + lift : base - 1.5;
-        const small = H < 27 && ar < 3200, tower = H >= 30, hall = ar > 2600 && H < 13;
-        const kind = tower ? 2 : hall ? 3 : H <= 9 && ar < 320 ? 0 : 1;
-        const wall = tag || (kind >= 2 || (!small && seed2 > 0.4) ? MODERN[(seed * MODERN.length) | 0] : FACADE[(seed * FACADE.length) | 0]);
-        const pitched = oldWorld && small && !lift && ar > 25 && H > 3.2 && seed2 < 0.93, roof = pitched ? TILE[(seed2 * 5.37) | 0] : DARK[(seed2 * 3.99) | 0];
-        // roof: slope inwards from the eaves
-        let din = 0, tops = null, eave = eave0, ridge = eave0;
-        if (pitched) {
-          let d = Math.min(0.46 * ((2 * ar) / per), 6.2);
-          for (let t = 0; t < 3 && !tops; t++, d *= 0.55) { const rs = []; let ok = true; for (let q = 0; q < RX.length && ok; q++) { const r = inset(RX[q], RZ[q], RX[q].length, d, 1); if (r) rs.push(r); else ok = false; } if (ok) { tops = rs; din = d; } }
-          if (tops) { const rise = din * 0.82; eave = Math.max(foot + 2.4, eave0 - rise * 0.55); ridge = eave + rise; }
+        const mean = sum / m, drop = (RX[0][0] ** 2 + RZ[0][0] ** 2) / (2 * R), base = lo - drop - y0, top = mean - drop - y0 + H, foot = lift ? mean - drop - y0 + lift : base - 1.5;
+        const small = H < 27 && ar < 3200, tower = H >= 30, hall = ar > 2600 && H < 13, bmat = row ? row.bmat : '';
+        const kind = tower || /glass|mirror/.test(bmat) ? 2 : hall ? 3 : H <= 9 && ar < 320 ? 0 : 1;
+        const wall = tag || WALLMAT[bmat] || (kind >= 2 || (!small && seed2 > 0.4) ? MODERN[(seed * MODERN.length) | 0] : RG.wall[(seed * RG.wall.length) | 0]);
+
+        /* ---- which roof ---- */
+        const B = boxOf(RX[0], RZ[0]), fill = ar / (B.ar || 1), kindOf = row ? row.b : '', room = Math.max(0.4, top - foot - 1.2); // room: the most a roof may take of the height
+        let shape = row && row.shape, rise = 0, known = !!shape, rcol = row && row.rcol, box = B;
+        if (!shape) { // nobody has written it down: guess from what kind of building it is, its outline and where it stands
+          if (/^(church|cathedral|chapel)$/.test(kindOf) && !lift) { shape = fill > 0.6 ? 'gabled' : 'inset'; rise = Math.min(B.Wd * 1.05, room * 0.45); }
+          else if (kindOf === 'greenhouse') { shape = 'gabled'; rise = Math.min(B.Wd * 0.4, room * 0.5); rcol = rcol || ROOFMAT.glass; }
+          else if (kindOf === 'hangar') { shape = 'round'; rise = Math.min(B.Wd * 0.5, room * 0.6); rcol = rcol || ROOFMAT.metal; }
+          else if (/^(garage|garages|carport|shed|hut|roof|industrial|warehouse|stadium|train_station|mosque|synagogue|temple|shrine)$/.test(kindOf) || lift || !small || ar < 25 || H <= 3.2 || seed2 >= RG.pitch) shape = 'flat';
+          else if (fill > 0.8 && RX.length === 1 && RX[0].length <= 8 && B.Wd < 8.5) { shape = B.L > B.Wd * 1.25 && seed3 < 0.72 ? 'gabled' : 'hipped'; rise = Math.min(B.Wd * RG.steep, 6.5, room); }
+          else shape = 'inset';
+        } else {
+          if (row.across) box = { ...B, ux: B.vx, uz: B.vz, vx: -B.ux, vz: -B.uz, L: B.Wd, Wd: B.L };
+          if ((shape === 'hipped' || shape === 'gabled' || shape === 'halfhip') && (fill < 0.62 || RX.length > 1)) shape = 'inset'; // an L or a ring: the roof follows the outline
+          const w = box.Wd, guess = shape === 'pyramidal' ? Math.min(Math.max(w, 1.5), H * 0.6) : shape === 'dome' ? Math.min(w, H * 0.7) : shape === 'onion' ? Math.min(w * 2.2, H * 0.75) : shape === 'skillion' ? Math.min(w * 0.45, 3.2, H * 0.4) : shape === 'round' ? Math.min(w * 0.6, H * 0.45) : shape === 'mansard' ? Math.min(3.4, H * 0.4) : shape === 'flat' ? 0 : Math.min(w * 0.78, H * 0.45 + 0.8, 9);
+          rise = Math.min(row.rh > 0 ? row.rh : row.rl > 0 ? row.rl * 2.9 : guess, room);
         }
-        const floors = Math.max(1, Math.round((eave - base) / (kind === 3 ? 5 : 3.15))), first = vtx, bx = cell * 6;
+        const pitched = shape !== 'flat', roof = rcol || (pitched ? RG.roof[(seed2 * RG.roof.length * 0.999) | 0] : RG.flat[(seed2 * RG.flat.length * 0.999) | 0]);
+        // roof that slopes in from the eaves all round (the old way, and still the best for outlines that are not boxes)
+        let din = 0, tops = null, eave = top, ridge = top, planes = null, rad = null;
+        if (shape === 'inset' || shape === 'mansard') {
+          let d = shape === 'mansard' ? Math.min(1.6, B.Wd * 0.35) : Math.min(0.46 * ((2 * ar) / per), 6.2);
+          for (let t = 0; t < 3 && !tops; t++, d *= 0.55) { const rs = []; let ok = true; for (let q = 0; q < RX.length && ok; q++) { const r = inset(RX[q], RZ[q], RX[q].length, d, 1); if (r) rs.push(r); else ok = false; } if (ok) { tops = rs; din = d; } }
+          if (tops) { if (!rise) rise = Math.min(din * (0.36 + 0.58 * RG.steep), room); if (known) { eave = Math.max(foot + 1.2, top - rise); ridge = eave + rise; } else { eave = Math.max(foot + 2.4, top - rise * 0.55); ridge = eave + rise; } } else shape = 'flat';
+        } else if (pitched) {
+          if (known) { eave = Math.max(foot + 0.6, top - rise); ridge = eave + rise; } else { eave = Math.max(foot + 2.4, top - rise * 0.55); ridge = eave + rise; }
+          if (shape === 'pyramidal' || shape === 'dome' || shape === 'onion') { let ax = 0, az = 0, aa = 0; const X = RX[0], Z = RZ[0], n = X.length; for (let i = 0; i < n; i++) { const e = (i + 1) % n, w = X[i] * Z[e] - X[e] * Z[i]; aa += w; ax += (X[i] + X[e]) * w; az += (Z[i] + Z[e]) * w; } rad = Math.abs(aa) > 1e-6 ? [ax / (3 * aa), az / (3 * aa)] : [B.cx, B.cz]; }
+          else if (shape === 'skillion') { let qx = box.vx * (seed3 < 0.5 ? 1 : -1), qz = box.vz * (seed3 < 0.5 ? 1 : -1); if (row && row.dir !== null) { qx = Math.sin((row.dir * PI) / 180); qz = -Math.cos((row.dir * PI) / 180); } let q0 = 1e9, q1 = -1e9; for (let i = 0; i < RX[0].length; i++) { const v = RX[0][i] * qx + RZ[0][i] * qz; if (v < q0) q0 = v; if (v > q1) q1 = v; } const k = rise / Math.max(0.5, q1 - q0); planes = [[-k * qx, -k * qz, eave + rise + k * q0]]; }
+          else planes = facesOf(shape, box, eave, rise, seed3);
+        }
+        if (!tops && !planes && !rad) eave = ridge = top; // no roof came of it: a flat top at the full height
+        const floors = Math.max(1, row && row.levels > 0 && row.levels < 200 ? Math.round(row.levels) : Math.round((eave - base) / (kind === 3 ? 5 : 3.15))), first = vtx, bx = cell * 6;
         for (let i = 0; i < RX[0].length; i++) { const px = RX[0][i], pz = RZ[0][i]; if (px < boxes[bx]) boxes[bx] = px; if (px > boxes[bx + 3]) boxes[bx + 3] = px; if (pz < boxes[bx + 2]) boxes[bx + 2] = pz; if (pz > boxes[bx + 5]) boxes[bx + 5] = pz; } if (foot < boxes[bx + 1]) boxes[bx + 1] = foot; if (ridge > boxes[bx + 4]) boxes[bx + 4] = ridge;
-        let corners = 0; for (const X of RX) corners += X.length;
-        pos.need((corners * 8 + corners) * 4); nrm.need((corners * 9) * 4); uvs.need(corners * 18); col.need(corners * 36); idx.need(corners * 12 + corners * 6 + 30);
-        const vFoot = -((base - foot) / ((eave - base) / floors)) ;
+
+        /* ---- walls, up to the eaves ---- */
+        const vFoot = -((base - foot) / ((eave - base) / floors));
         for (let q = 0; q < RX.length; q++) {
           const X = RX[q], Z = RZ[q], n = X.length;
           for (let i = 0; i < n; i++) {
@@ -609,19 +716,50 @@ OW.workerMain = function () {
             }
           }
         }
-        // flat part of the roof
-        const flat = [], holes = [], vs = [];
-        for (let q = 0; q < RX.length; q++) { if (q) holes.push(flat.length / 2); const X = tops ? tops[q][0] : RX[q], Z = tops ? tops[q][1] : RZ[q]; for (let i = 0; i < X.length; i++) { flat.push(X[i], Z[i]); vs.push(V(X[i], ridge, Z[i], base, 0, 1, 0, tops ? 8 : 9, 0, 0, roof, seed)); } }
-        const t = triangulate(flat, holes); idx.need(t.length + 6); for (let i = 0; i < t.length; i += 3) { const a = t[i], b = t[i + 1], c = t[i + 2], up = (flat[b * 2] - flat[a * 2]) * (flat[c * 2 + 1] - flat[a * 2 + 1]) - (flat[c * 2] - flat[a * 2]) * (flat[b * 2 + 1] - flat[a * 2 + 1]); if (up < 0) tri(vs[a], vs[b], vs[c]); else tri(vs[a], vs[c], vs[b]); }
-        // outline kept for walking into walls, clicking and matching with other data
+        /* a flat piece of roof: an outline with holes, every corner lifted to yOf(x, z) */
+        const lid = (rings, yOf, nx, ny, nz, st) => {
+          const flat = [], holes = [], vs = []; rings.forEach((P, q) => { if (q) holes.push(flat.length / 2); for (const p of P) { flat.push(p[0], p[1]); vs.push(V(p[0], yOf(p[0], p[1]), p[1], base, nx, ny, nz, st, 0, 0, roof, seed)); } });
+          const t = triangulate(flat, holes); for (let i = 0; i < t.length; i += 3) { const a = t[i], b = t[i + 1], c = t[i + 2], up = (flat[b * 2] - flat[a * 2]) * (flat[c * 2 + 1] - flat[a * 2 + 1]) - (flat[c * 2] - flat[a * 2]) * (flat[b * 2 + 1] - flat[a * 2 + 1]); if (up < 0) tri(vs[a], vs[b], vs[c]); else tri(vs[a], vs[c], vs[b]); }
+        };
+        if (planes) { // each face is the part of the outline where it is the lowest; under its outer edges the wall goes up to meet it
+          for (let i = 0; i < planes.length; i++) {
+            const [a, b, c] = planes[i], rings = [];
+            for (let q = 0; q < RX.length; q++) { let P = []; for (let k = 0; k < RX[q].length; k++) P.push([RX[q][k], RZ[q][k], 1]); for (let j = 0; j < planes.length && P.length; j++) if (j !== i) P = cut(P, planes[j][0] - a, planes[j][1] - b, planes[j][2] - c); P = tidy(P); if (!P) { if (!q) break; continue; } rings.push(P); }
+            if (!rings.length) continue; const l = Math.hypot(a, b, 1), yOf = (px, pz) => Math.max(eave, a * px + b * pz + c);
+            lid(rings, yOf, -a / l, 1 / l, -b / l, Math.abs(a) + Math.abs(b) > 0.03 ? 8 : 9);
+            for (const P of rings) for (let k = 0; k < P.length; k++) { if (!P[k][2]) continue; const A = P[k], E = P[(k + 1) % P.length], ha = yOf(A[0], A[1]), he = yOf(E[0], E[1]); if (Math.max(ha, he) < eave + 0.04) continue; const dx = E[0] - A[0], dz = E[1] - A[1], l2 = Math.hypot(dx, dz); if (l2 < 0.02) continue; const nx = dz / l2, nz = -dx / l2;
+              const p = V(A[0], eave, A[1], base, nx, 0, nz, 7, 0, 0, wall, seed), q2 = V(E[0], eave, E[1], base, nx, 0, nz, 7, 0, 0, wall, seed), r2 = V(E[0], he, E[1], base, nx, 0, nz, 7, 0, 0, wall, seed), s2 = V(A[0], ha, A[1], base, nx, 0, nz, 7, 0, 0, wall, seed); tri(p, r2, q2); tri(p, s2, r2); }
+          }
+        } else if (rad) { // rings of the outline, shrinking towards the middle as they rise: a point, a dome, an onion
+          const prof = shape === 'dome' ? [0, 1, 2, 3, 4, 5].map(k => [Math.cos((k / 5) * PI * 0.5), Math.sin((k / 5) * PI * 0.5)]) : shape === 'onion' ? [[1, 0], [1.16, 0.1], [1.24, 0.24], [1.12, 0.42], [0.72, 0.6], [0.34, 0.74], [0.12, 0.86], [0, 1]] : [[1, 0], [0, 1]];
+          const X = RX[0], Z = RZ[0], n = X.length, at2 = (i, k) => [rad[0] + (X[i] - rad[0]) * prof[k][0], eave + rise * prof[k][1], rad[1] + (Z[i] - rad[1]) * prof[k][0]];
+          for (let k = 0; k + 1 < prof.length; k++) for (let i = 0; i < n; i++) {
+            const e = (i + 1) % n, A = at2(i, k), E = at2(e, k), F = at2(e, k + 1), Dn = at2(i, k + 1), ux = Dn[0] - A[0], uy = Dn[1] - A[1], uz = Dn[2] - A[2], wx = E[0] - A[0], wy = E[1] - A[1], wz = E[2] - A[2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz); if (l < 1e-6) continue; nx /= l; ny /= l; nz /= l;
+            const p = V(A[0], A[1], A[2], base, nx, ny, nz, 8, 0, 0, roof, seed), q2 = V(E[0], E[1], E[2], base, nx, ny, nz, 8, 0, 0, roof, seed), s2 = V(Dn[0], Dn[1], Dn[2], base, nx, ny, nz, 8, 0, 0, roof, seed);
+            if (prof[k + 1][0] > 0.001) { const r2 = V(F[0], F[1], F[2], base, nx, ny, nz, 8, 0, 0, roof, seed); tri(p, r2, q2); tri(p, s2, r2); } else tri(p, s2, q2);
+          }
+        } else { // the flat part: the whole top, or what is left in the middle of a roof that slopes in
+          const rings = []; for (let q = 0; q < RX.length; q++) { const X = tops ? tops[q][0] : RX[q], Z = tops ? tops[q][1] : RZ[q], P = []; for (let i = 0; i < X.length; i++) P.push([X[i], Z[i]]); rings.push(P); }
+          lid(rings, () => ridge, 0, 1, 0, tops ? 8 : 9);
+        }
+        // outline kept for walking into walls, clicking and matching with other data; courtyards too
         const X = RX[0], Z = RZ[0]; ring.need(X.length * 2); for (let i = 0; i < X.length; i++) { ring.a[ring.n++] = X[i]; ring.a[ring.n++] = Z[i]; } start.push(ring.n / 2);
+        for (let q = 1; q < RX.length; q++) { hole.need(RX[q].length * 2); for (let i = 0; i < RX[q].length; i++) { hole.a[hole.n++] = RX[q][i]; hole.a[hole.n++] = RZ[q][i]; } hstart.push(hole.n / 2); } hown.push(hstart.length - 1);
+        // how solid it is: underside, eaves, top, and the shape of the roof, for standing on it
+        solid.need(5); const sk = solid.n; solid.a[sk] = foot + y0; solid.a[sk + 1] = eave + y0; solid.a[sk + 2] = ridge + y0; solid.a[sk + 3] = 0; solid.a[sk + 4] = roofp.n; solid.n += 5;
+        if (tops) { solid.a[sk + 3] = 1; roofp.need(1); roofp.a[roofp.n++] = din; }
+        else if (planes) { solid.a[sk + 3] = 2; roofp.need(1 + planes.length * 3); roofp.a[roofp.n++] = planes.length; for (const f of planes) { roofp.a[roofp.n++] = f[0]; roofp.a[roofp.n++] = f[1]; roofp.a[roofp.n++] = f[2] + y0; } }
+        else if (rad) { solid.a[sk + 3] = 3; let rm = 0; for (let i = 0; i < X.length; i++) rm = Math.max(rm, Math.hypot(X[i] - rad[0], Z[i] - rad[1])); roofp.need(4); roofp.a[roofp.n++] = rad[0]; roofp.a[roofp.n++] = rad[1]; roofp.a[roofp.n++] = rm; roofp.a[roofp.n++] = shape === 'pyramidal' ? 0 : 1; }
         info.need(8); const k = info.n; info.a[k] = base + y0; info.a[k + 1] = ridge + y0; info.a[k + 2] = first; info.a[k + 3] = vtx - first; put((x + cx / ext) / s, (y + cy / ext) / s, 0, tmp, 0); info.a[k + 4] = tmp[0]; info.a[k + 5] = tmp[2]; info.a[k + 6] = ar; info.a[k + 7] = H; info.n += 8;
         const e = cell * 4; if (size > 1500) cells[e + 1] = idx.n; if (size > 480) cells[e + 2] = idx.n; cells[e + 3] = idx.n;
       }
     }
-    const out = { y0, cells, boxes, pos: pos.done(), nrm: nrm.done(), uvs: uvs.done(), col: col.done(), idx: idx.done(), ring: ring.done(), start: new Uint32Array(start), info: info.done(), trees: plant(T, x, y, z, high, put, y0, lat) };
-    return [out, [out.pos.buffer, out.nrm.buffer, out.uvs.buffer, out.col.buffer, out.idx.buffer, out.ring.buffer, out.start.buffer, out.info.buffer, out.trees.at.buffer, out.trees.look.buffer, cells.buffer, boxes.buffer]];
+    while (at < 15) { at++; cells.fill(idx.n, at * 4, at * 4 + 4); }
+    const out = { y0, cells, boxes, pos: pos.done(), nrm: nrm.done(), uvs: uvs.done(), col: col.done(), idx: idx.done(), ring: ring.done(), start: new Uint32Array(start), hole: hole.done(), hstart: new Uint32Array(hstart), hown: new Uint32Array(hown), solid: solid.done(), roofp: roofp.done(), info: info.done(), trees: plant(T, x, y, z, high, put, y0, lat) };
+    return [out, [out.pos.buffer, out.nrm.buffer, out.uvs.buffer, out.col.buffer, out.idx.buffer, out.ring.buffer, out.start.buffer, out.hole.buffer, out.hstart.buffer, out.hown.buffer, out.solid.buffer, out.roofp.buffer, out.info.buffer, out.trees.at.buffer, out.trees.look.buffer, cells.buffer, boxes.buffer]];
   }
+  /* flat shapes cut into triangles for the page: [{ ring: [x, z, ...], holes: [[x, z, ...]] }] */
+  function tri(j) { const out = j.polys.map(p => { const flat = Array.from(p.ring), holes = []; for (const h of p.holes || []) { holes.push(flat.length / 2); for (const v of h) flat.push(v); } return new Uint32Array(triangulate(flat, holes)); }); return [out, out.map(a => a.buffer)]; }
 
   /* Trees stand where the map says there is wood, park or garden, never on roads or roofs. */
   function plant(T, x, y, z, high, put, y0, lat) {
@@ -665,7 +803,7 @@ OW.workerMain = function () {
     return [out, []];
   }
 
-  const JOBS = { ground, city, pois, features };
+  const JOBS = { ground, city, pois, features, tri };
   self.onmessage = async e => {
     const m = e.data;
     if (m.type === 'config') { Object.assign(cfg, m.cfg); return; }

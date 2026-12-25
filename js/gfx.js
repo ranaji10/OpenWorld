@@ -38,7 +38,7 @@
     uDirect: { value: 1 }, uCloud: { value: 0 }, uAlt: { value: 100 }, uDip: { value: 0 }, uHaze: { value: 1e-4 }, uHazeTint: { value: v3(1, 1, 1) }, uExp: { value: 1 }, uTime: { value: 0 }, uSnow: { value: 0 }, uWet: { value: 0 },
     uAmb: { value: amb }, uSky: { value: sky }, uNoise: { value: noise },
     uShadow: { value: shadowRT.depthTexture }, uShadowM: { value: new T.Matrix4() }, uShadowOn: { value: 0 }, uShSun: { value: 1 },
-    uLit: { value: 0 }, uCity: { value: 0 }, uRoad: { value: 1 }, uGlow: { value: 0 }, uContour: { value: 0 }, uYear: { value: 99999 }, uAge: { value: 0 }, uGhost: { value: 0 }, uWind: { value: new T.Vector2(1, 0) },
+    uLit: { value: 0 }, uCity: { value: 0 }, uRoad: { value: 1 }, uGlow: { value: 0 }, uContour: { value: 0 }, uYear: { value: 99999 }, uAge: { value: 0 }, uGhost: { value: 0 }, uWind: { value: new T.Vector2(1, 0) }, uStand: { value: 1 },
     uView: { value: new T.Vector2(1, 1) },
     uAirK: { value: v3() }, uAmbN: { value: v3() }, uSolN: { value: v3() }, uNitN: { value: 0 }, uSunAz: { value: new T.Vector2(1, 0) }, uHor: { value: hor },
   });
@@ -68,14 +68,14 @@ vec3 skyAt(vec3 d) {
   return texture(uSky, vec2(az * (31. / 32.) + 1. / 64., v)).rgb;
 }
 float shade(vec3 p, vec3 n) {
-  if (uShadowOn < .5) return 1.;
+  if (uShadowOn < .004) return 1.;
   vec3 c = (uShadowM * vec4(p + n * .45, 1.)).xyz;
   vec2 e = abs(c.xy - .5);
   float edge = max(e.x, e.y);
   if (edge > .5 || c.z > 1.) return 1.;
   float t = 1. / 2048., z = c.z - .0007;
   float s = texture(uShadow, vec3(c.xy + vec2(-.9, -.4) * t, z)) + texture(uShadow, vec3(c.xy + vec2(.4, -.9) * t, z)) + texture(uShadow, vec3(c.xy + vec2(.9, .4) * t, z)) + texture(uShadow, vec3(c.xy + vec2(-.4, .9) * t, z));
-  return mix(s * .25, 1., smoothstep(.42, .5, edge));
+  return mix(1., mix(s * .25, 1., smoothstep(.42, .5, edge)), uShadowOn);
 }
 /* everything that falls on a surface: sun, sky, moon */
 vec3 lightAt(vec3 n, vec3 up, vec3 p) {
@@ -187,9 +187,9 @@ void main() {
 
   /* ---------------------------------------------------------------- buildings */
   const RISE = /* glsl */ `
-attribute vec4 aPos; attribute float aYear; uniform float uYear;
-/* buildings not yet built in the chosen year sink into the ground */
-vec3 raised() { float k = aYear < 1. ? 1. : smoothstep(0., 1.5, uYear - aYear + 1.5); vec3 p = aPos.xyz; p.y = mix(aPos.w - 60., p.y, k); return p; }`;
+attribute vec4 aPos; attribute float aYear; uniform float uYear, uStand;
+/* buildings not yet built in the chosen year sink into the ground; from high above they all settle into it, so none pops away */
+vec3 raised() { float k = aYear < 1. ? 1. : smoothstep(0., 1.5, uYear - aYear + 1.5); vec3 p = aPos.xyz; p.y = mix(aPos.w - 60., p.y, k); p.y = mix(aPos.w - 30., p.y, uStand); return p; }`;
   const cityVS = NEARV + RISE + /* glsl */ `
 attribute vec4 aNrm, aCol; attribute vec2 aUv; varying vec3 vP, vN, vC, vUp; varying vec2 vUv; varying float vLow; flat varying float vKind, vSeed, vYear;
 void main() {
@@ -228,6 +228,7 @@ void main() {
     alb = mix(alb, vec3(.022, .028, .034), win * (1. - on * night)); gloss = win * mix(.28, 1., fr);
   } else {
     float s = texture(uNoise, vP.xz * .11).b; alb *= .86 + .28 * s;
+    if (vKind > 7.5 && vKind < 8.5) { float f = vP.y * 3., w = fwidth(f); alb *= mix(1., .86 + .14 * smoothstep(0., .3, fract(f)), 1. - smoothstep(.25, .9, w)); } // rows of tiles on a sloping roof, while near enough to tell them apart
     alb = mix(alb, vec3(.80, .84, .90), uSnow * smoothstep(.45, .8, dot(n, up)) * .95);
   }
   vec3 c = alb * lit(n, up, vP);
@@ -237,8 +238,8 @@ void main() {
   float a = 1.; if (uGhost > 0.) { a = 1. - uGhost * .72; if (hash1(gl_FragCoord.xy) > a) discard; }
   gl_FragColor = vec4(tone(veil(c)), 1.);
 }`;
-  const city = () => material({ vs: cityVS, fs: cityFS, also: ['uLit', 'uYear', 'uAge', 'uGhost', 'uGlow', ...NEARU] });
-  const cityDepth = () => new T.ShaderMaterial({ uniforms: { uYear: U.uYear }, vertexShader: RISE + 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(raised(),1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.);}' });
+  const city = () => material({ vs: cityVS, fs: cityFS, also: ['uLit', 'uYear', 'uStand', 'uAge', 'uGhost', 'uGlow', ...NEARU] });
+  const cityDepth = () => new T.ShaderMaterial({ uniforms: { uYear: U.uYear, uStand: U.uStand }, vertexShader: RISE + 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(raised(),1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.);}' });
 
   /* ---------------------------------------------------------------- trees */
   /* a sheet with two leafless trees, grown branch by branch */
@@ -357,25 +358,45 @@ void main() {
   function castShadow(mesh, depthMaterial) { mesh.layers.enable(1); mesh.userData.depth = depthMaterial; casters.add(mesh); }
   function dropShadow(mesh) { casters.delete(mesh); }
   const sc = new T.OrthographicCamera(-1, 1, 1, -1, 1, 2400); sc.layers.set(1);
-  const last = { p: v3(1e9, 0, 0), d: v3(), t: 0, r: 0 };
+  const last = { p: v3(1e9, 0, 0), d: v3(), t: 0, r: 0 }, ax = v3(), ay = v3(), up0 = v3(0, 1, 0.001).normalize();
+  /* The shadow picture follows you. It moves in whole steps of its own grain, so shadow edges stay still instead of
+     crawling, and it fades in and out with height instead of switching. */
   function shadows(renderer, scene, cam, look, agl, on) {
     const sunUp = U.uSun.value.y > 0.035 && U.uDirect.value > 0.12, moonUp = !sunUp && U.uSun.value.y < -0.06 && U.uMoon.value.y > 0.12 && U.uMoonI.value.z > 0.0012 && U.uDirect.value > 0.12;
-    if (!on || agl > 900 || !(sunUp || moonUp) || !casters.size) { U.uShadowOn.value = 0; return; }
-    const d = sunUp ? U.uSun.value : U.uMoon.value, r = Math.min(700, 130 + agl * 1.5), now = performance.now();
+    const want = on && (sunUp || moonUp) && casters.size ? 1 - Math.min(1, Math.max(0, (agl - 600) / 300)) : 0, have = U.uShadowOn.value;
+    if (want <= 0 && have <= 0.004) { U.uShadowOn.value = 0; return; }
+    const d = sunUp ? U.uSun.value : U.uMoon.value, r = 130 * 1.3 ** Math.round(Math.log(Math.min(700, 130 + agl * 1.5) / 130) / Math.log(1.3)), now = performance.now();
     const c = cam.clone(); c.x += look.x * r * 0.7; c.z += look.z * r * 0.7; c.y -= Math.min(agl, r);
-    if (U.uShadowOn.value && c.distanceTo(last.p) < r * 0.05 && d.distanceTo(last.d) < 0.004 && Math.abs(r - last.r) < r * 0.1 && now - last.t < 900) return;
-    last.p.copy(c); last.d.copy(d); last.t = now; last.r = r;
-    sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.position.copy(c).addScaledVector(d, 1200); sc.up.set(0, 1, 0.001); sc.lookAt(c); sc.updateMatrixWorld(); sc.updateProjectionMatrix();
+    const fresh = last.ok && c.distanceTo(last.p) < r * 0.05 && d.distanceTo(last.d) < 0.004 && r === last.r && now - last.t < 900;
+    U.uShadowOn.value = last.ok || fresh ? have + Math.min(0.07, Math.max(-0.07, want - have)) : have; // nothing is shown before the first picture exists
+    if (fresh) return;
+    last.p.copy(c); last.d.copy(d); last.t = now; last.r = r; last.ok = true;
+    ax.crossVectors(up0, d).normalize(); ay.crossVectors(d, ax); const px = (2 * r) / SHADOW, u = c.dot(ax), w = c.dot(ay); c.addScaledVector(ax, Math.round(u / px) * px - u).addScaledVector(ay, Math.round(w / px) * px - w);
+    sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.position.copy(c).addScaledVector(d, 1200); sc.up.copy(up0); sc.lookAt(c); sc.updateMatrixWorld(); sc.updateProjectionMatrix();
     U.uShadowM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(sc.projectionMatrix).multiply(sc.matrixWorldInverse);
-    U.uShSun.value = sunUp ? 1 : 0; U.uShadowOn.value = 0;
+    U.uShSun.value = sunUp ? 1 : 0; const keep = U.uShadowOn.value; U.uShadowOn.value = 0;
     const swap = []; for (const m of casters) if (m.visible) { swap.push([m, m.material]); m.material = m.userData.depth; }
     renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.render(scene, sc); renderer.setRenderTarget(null);
     for (const [m, a] of swap) m.material = a;
-    U.uShadowOn.value = 1;
+    U.uShadowOn.value = keep;
+  }
+  /* after the world's origin moved, the old shadow picture no longer fits: draw it again at once */
+  const reshadow = () => { last.p.set(1e9, 0, 0); };
+
+  /* One small thing of every kind, so the graphics card can prepare its programs while the curtain is still down.
+     Without this the first tree, the first shadow and the first house each cost a stutter in mid flight. */
+  function warm() {
+    const g = new T.Group(), f32 = (a, n) => new T.BufferAttribute(new Float32Array(a), n), dot = () => { const t = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, T.RGBAFormat); t.needsUpdate = true; return t; }, add = (geo, mat) => { const m = new T.Mesh(geo, mat); m.frustumCulled = false; g.add(m); return m; };
+    const tri = [0, 0, 0, 1e-3, 0, 0, 0, 0, 1e-3];
+    const gg = new T.BufferGeometry(); gg.setAttribute('position', f32(tri, 3)); gg.setAttribute('aH', f32([0, 0, 0], 1)); gg.setAttribute('uv', f32([0, 0, 1, 0, 0, 1], 2)); gg.setIndex([0, 1, 2]); const gm = ground(); gm.uniforms.uMap.value = dot(); gm.uniforms.uMask.value = dot(); add(gg, gm);
+    const cg = new T.BufferGeometry(); cg.setAttribute('aPos', f32([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0], 4)); cg.setAttribute('aNrm', f32([0, 127, 0, 1, 0, 127, 0, 1, 0, 127, 0, 1], 4)); cg.setAttribute('aUv', f32([0, 0, 1, 0, 0, 1], 2)); cg.setAttribute('aCol', new T.BufferAttribute(new Uint8Array(12).fill(128), 4, true)); cg.setIndex([0, 1, 2]); add(cg, city()); add(cg, cityDepth());
+    const base = treeShape(1), tg = new T.InstancedBufferGeometry(); for (const k in base.attributes) tg.setAttribute(k, base.attributes[k]); tg.setIndex(base.index); tg.setAttribute('iAt', new T.InstancedBufferAttribute(new Float32Array([0, 0, 0, 1e-3]), 4)); tg.setAttribute('iLook', new T.InstancedBufferAttribute(new Uint8Array(4), 4, true)); tg.instanceCount = 1; add(tg, tree()); add(tg, treeDepth());
+    const sg = new T.BufferGeometry(); sg.setAttribute('position', f32(tri, 3)); sg.setAttribute('normal', f32([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); sg.setAttribute('aTint', f32([1, 1, 1, 1, 1, 1, 1, 1, 1], 3)); add(sg, solid({ tint: true, double: true })); add(sg, solid({ tint: true }));
+    g.position.set(0, -1e5, 0); g.updateMatrixWorld(true); return g;
   }
 
   /* the shadow picture must exist before anything reads it */
-  const ready = renderer => { renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.setRenderTarget(null); };
+  const ready = renderer => { renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.setRenderTarget(null); last.ok = false; U.uShadowOn.value = 0; };
 
-  OW.gfx = { ready, lines, material, welded, ground, city, cityDepth, tree, treeDepth, treeShape, solid, joined, winter, castShadow, dropShadow, shadows, COMMON, amb, sky, hor, SKYW, SKYH, noise, last };
+  OW.gfx = { ready, lines, material, welded, ground, city, cityDepth, tree, treeDepth, treeShape, solid, joined, winter, castShadow, dropShadow, shadows, reshadow, warm, COMMON, amb, sky, hor, SKYW, SKYH, noise, last };
 })();
