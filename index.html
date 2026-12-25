@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open World</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The real Earth from open data. Walk or fly around it, and switch on layers.">
+<link rel="stylesheet" href="css/font.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="world" tabindex="0" aria-label="The world. Drag to look around, use W A S D to move, E and Q to rise and sink."></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<button id="menu" type="button">Layers and places</button>
+<aside id="post" aria-label="Places and layers">
+  <div id="top">
+    <h1>Open World</h1>
+    <p id="name">Dejvice</p>
+    <p id="where">Prague, Czechia</p>
+    <p id="sky"></p>
+    <input id="goto" type="search" placeholder="Go to a place or address" aria-label="Go to a place or address" autocomplete="off">
+    <div id="places" hidden></div>
+  </div>
+  <div id="find-row">
+    <div><h2>Layers</h2><p id="count"></p></div>
+    <button id="alloff" type="button" hidden>All off</button>
+    <input id="find" type="search" placeholder="Find one" aria-label="Find a layer" autocomplete="off">
+  </div>
+  <div id="layers"></div>
+</aside>
+
+<nav id="rail" aria-label="Height"></nav>
+
+<div id="bar">
+  <div id="mode"><button type="button" data-m="walk">Walk</button><button type="button" data-m="fly">Fly</button></div>
+  <div id="when"><span id="clock">12:00</span><input id="hour" type="range" min="0" max="23.98" step="0.05" aria-label="Time of day"><button id="live" type="button">Now</button></div>
+  <button id="help" type="button" aria-label="Controls">?</button>
+</div>
+<div id="tips"><dl class="touch">
+  <dt>One finger</dt><dd>look around</dd>
+  <dt>Round stick</dt><dd>move</dd>
+  <dt>Two fingers</dt><dd>zoom, all the way out to orbit</dd>
+  <dt>Double-tap</dt><dd>go there</dd>
+</dl><dl class="mouse">
+  <dt>Drag</dt><dd>look around</dd>
+  <dt>W A S D</dt><dd>move, with Shift to go faster</dd>
+  <dt>E and Q</dt><dd>rise and sink</dd>
+  <dt>Scroll</dt><dd>zoom, all the way out to orbit</dd>
+  <dt>Double-click</dt><dd>go there</dd>
+  <dt>F</dt><dd>switch between walking and flying</dd>
+</dl></div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="lift"><button type="button" data-v="1">Up</button><button type="button" data-v="-1">Down</button></div>
+
+<section id="card" hidden aria-live="polite"><button id="close" type="button" aria-label="Close">×</button><div id="cardin"></div></section>
+<div id="player" hidden><div><span id="track"></span><span id="playstate"></span></div><button id="hush" type="button">Stop</button></div>
+<div id="tip" hidden></div>
+<div id="foot"><p id="credit"></p>. <button id="sources" type="button">All sources and licences</button></div>
+<p id="perf" hidden></p>
+<dialog id="book"><form method="dialog"><button>Close</button></form><h2>Sources and licences</h2><p>Every layer comes from an open source. A yellow tag means the terms allow personal use, but not a paid product.</p><div id="booklist"></div></dialog>
+<div id="boot"><p>Unfolding the map of Dejvice</p></div>
+
+<!-- Set commercial to true before you earn money from this: it hides every layer whose source is free for personal use only,
+     and takes the weather from MET Norway instead of Open-Meteo. -->
+<script>window.OW = { commercial: false };</script>
+
+<!-- engine -->
+<script src="js/vendor-three.js"></script>
+<script src="js/vendor-satellite.js"></script>
+<script src="data/icons.js"></script>
+<script src="data/stars.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/net.js"></script>
+<script src="js/worker.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/world.js"></script>
+<script src="js/pins.js"></script>
+<script src="js/layers.js"></script>
+<!-- layers: each block in these files is one switch -->
+<script src="layers/moving.js"></script>
+<script src="layers/stories.js"></script>
+<script src="layers/sky.js"></script>
+<script src="layers/nature.js"></script>
+<script src="layers/city.js"></script>
+<script src="layers/prague.js"></script>
+<script src="layers/ground.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
