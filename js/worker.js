@@ -257,7 +257,7 @@ OW.workerMain = function () {
   }
   const urbanAt = (T, r, ext) => { if (!T.layers.building) return 0.6; const g = urbanGrid(T), m = (r.length >> 2) * 2; const i = Math.min(31, Math.max(0, Math.floor((r[m] / ext) * 32))), j = Math.min(31, Math.max(0, Math.floor((r[m + 1] / ext) * 32))); return g[j * 32 + i]; };
 
-  function paintGround(ctx, C, z, x, y, sz, T, names) {
+  function paintGround(ctx, C, z, x, y, sz, T) {
     const c = COVER(), L = T.layers;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = T.sea ? '#27434e' : c.land; ctx.fillRect(0, 0, C, C);
@@ -309,7 +309,6 @@ OW.workerMain = function () {
       line(g, Math.max(w * a.m, (r[0] > 7 ? 1.3 : 0.8) * a.px), col, a);
     }
     if (z >= 16) { ctx.lineCap = 'butt'; for (const [, f, g, a, , r] of roads) if (r && r[2] && !f.p.oneway && !f.p.ramp) line(g, 0.22 * a.m, 'rgba(236,233,224,.8)', a, [3 * a.m, 5.5 * a.m]); }
-    if (names && z >= 15) paintNames(ctx, C, z, x, y, sz, T);
   }
 
   function paintNames(ctx, C, z, x, y, sz, T) {
@@ -475,7 +474,7 @@ OW.workerMain = function () {
     if (z <= 11) { const c = new OffscreenCanvas(C, C), g = c.getContext('2d', CPU); g.imageSmoothingQuality = 'high'; if (await drawRaster(g, C, BLUE, z, x, y)) blue = c; }
 
     const clock = performance.now(), col = canvas(C, 'col'), aux = canvas(256, 'aux'), g = col.x;
-    if (z >= 8 || !blue) paintGround(g, C, z, x, y, sz, T, active.some(o => o.kind === 'names'));
+    if (z >= 8 || !blue) paintGround(g, C, z, x, y, sz, T);
     if (blue) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = z <= 7 ? 1 : [0.8, 0.55, 0.3, 0.14][z - 8]; g.drawImage(blue, 0, 0); g.globalAlpha = 1; }
     paintMask(aux.x, 256, z, x, y, sz, T);
     g.setTransform(1, 0, 0, 1, 0, 0); aux.x.setTransform(1, 0, 0, 1, 0, 0);
@@ -489,6 +488,7 @@ OW.workerMain = function () {
       if (o.solid) { const e = canvas(256, 'cut'); e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, 256, 256); e.x.drawImage(s, 0, 0, 256, 256); e.x.globalCompositeOperation = 'source-in'; e.x.fillStyle = '#000'; e.x.fillRect(0, 0, 256, 256); aux.x.globalAlpha = k; aux.x.drawImage(e.c, 0, 0); aux.x.globalAlpha = 1; }
     });
 
+    if (z >= 15 && active.some(o => o.kind === 'names')) { paintNames(g, C, z, x, y, sz, T); g.setTransform(1, 0, 0, 1, 0, 0); } // street names go on last, so they can be read on a photo or an old map as well
     // slope of the ground, for sunlight on hills
     const s = 2 ** z, M = aux.x.getImageData(0, 0, 256, 256).data, mpp = (2 * PI * R * Math.cos(latOf((y + 0.5) / s))) / s / 256;
     const demPx = 256 * 2 ** (z - D.z) / D.n, st = Math.max(1, demPx), q = 1 / (256 * s), inv = 1 / (2 * st * mpp);

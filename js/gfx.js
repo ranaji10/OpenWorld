@@ -183,7 +183,7 @@ void main() {
     float far = smoothstep(2e4, 3e5, uAlt), g1 = pow(max(dot(r, uSun), 0.), mix(380., 70., far)) * mix(26., .85, far) * uDirect; vec3 glint = sunTint(mu) * g1 + uMoonI * pow(max(dot(r, uMoon), 0.), mix(220., 60., far)) * mix(60., 3.5, far);
     c = mix(c, mix(body, mir, fr) + glint, water);
   }
-  c += lamp(alb * uGlow * mix(.25, 1., night));
+  c += lamp(alb * uGlow * mix(.25 + .5 * uCloud, 1., night)); // under a grey sky a photo would turn dull: it keeps more of the light it was taken in
   gl_FragColor = vec4(tone(high ? haze(c, vP) : veil(c)), 1.);
 }`;
   /* The land is not drawn over anything that has marked its spot in the picture: the inside of a house built into a slope (js/indoor.js). 517: not equal, 519: always, 7680: keep, 7681: replace */
@@ -228,6 +228,7 @@ void main() {
   vec3 alb = vC, emit = vec3(0.); float night = vNit, gloss = 0., photo = 0.;
   if (uAge > .5) alb = vYear > 1. ? ages(vYear) : vec3(.22);
   if (vKind < 7.) {
+    if (uRoofs > 0. && uAge < .5) alb = mix(alb, vec3(dot(alb, vec3(.3, .5, .2))), .3 * uRoofs) * (1. - .07 * uRoofs); // beside a photo the invented walls step back a little: less colour, less light
     vec2 w = fwidth(vUv), id = floor(vUv); float shop = step(vUv.y, 1.) * step(.5, vKind) * step(vKind, 1.5);
     bool tower = vKind > 1.5 && vKind < 2.5, hall = vKind > 2.5;
     float x0 = tower ? .06 : hall ? .3 : mix(.29, .16, shop), y0 = tower ? .2 : hall ? .62 : mix(.27, .12, shop), y1 = tower ? .92 : hall ? .86 : mix(.83, .74, shop);
@@ -252,7 +253,7 @@ void main() {
   vec3 c = alb * lit(n, up, vP);
   if (gloss > 0.) c += skyAt(normalize(reflect(-v, n) + up * .06)) * gloss * .8;
   c += lamp(emit + alb * vec3(1., .62, .3) * .34 * night * exp(-max(vLow, 0.) * .22) * step(vKind, 6.));
-  c += lamp(alb * uAge * .28 * mix(.3, 1., night)) + lamp(alb * uGlow * mix(.25, 1., night)) * photo; // a photographed roof is lit like the photographed ground beside it
+  c += lamp(alb * uAge * .28 * mix(.3, 1., night)) + lamp(alb * uGlow * mix(.25 + .5 * uCloud, 1., night)) * photo; // a photographed roof is lit like the photographed ground beside it
   float a = 1.; if (uGhost > 0.) { a = 1. - uGhost * .72; if (hash1(gl_FragCoord.xy) > a) discard; }
   gl_FragColor = vec4(tone(veil(c)), 1.);
 }`;
