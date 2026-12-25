@@ -19,7 +19,7 @@
      visitor in or near Prague, and one about whom nothing can be told, gets the view the world has always opened with. */
   const hover = p => { if (!p || G.distance(p.lat, p.lon, cam.lat, cam.lon) < 15000) return bootSay('Unfolding the map of Dejvice'); cam.lat = p.lat; cam.lon = G.wrapLon(p.lon); agl0 = 420; cam.heading = 20; cam.pitch = -22; cam.ground = 0; cam.h = agl0; cam.agl = agl0; view.near = p; bootSay(p.name ? 'Unfolding the map of ' + p.name : 'Unfolding the map of where you are'); const n = document.getElementById('name'), w = document.getElementById('where'); if (n) n.textContent = p.name || ''; if (w) w.textContent = ''; };
   /* The aerial photo is on from the start, and with it the photographed 3D model of a city that has opened one (js/mesh.js) and the notes visitors have left in the world. An address that names its layers (&on=..., which may be empty) gets exactly those instead. */
-  const START = (OW.start = ['aerial', 'mesh', 'notes']), named = /[#&]on=([\w,-]*)/.exec(location.hash), wanted = (named ? named[1].split(',') : START).filter(Boolean).slice(0, 12), early = wanted.filter(id => START.includes(id)); // other layers named in the address are switched on once the ground is there
+  const START = (OW.start = ['aerial', 'mesh', 'left']), named = /[#&]on=([\w,-]*)/.exec(location.hash), wanted = (named ? named[1].split(',') : START).filter(Boolean).slice(0, 12), early = wanted.filter(id => START.includes(id)); // other layers named in the address are switched on once the ground is there
 
   /* The picture is drawn to one side first, at a size that follows what the graphics card can keep up with, and then
      copied to the screen. On the way it gets what film gets: soft edges (FXAA, a tenth of the cost of hardware smoothing

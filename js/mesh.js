@@ -137,11 +137,11 @@
     start(on) {
       let city = null, def = null, t = 0, state = '';
       const say = (s, tone) => { if (s !== state) { state = s; on.say(s, tone); } };
-      const leave = () => { if (city) { city.off(); city = null; } def = null; on.by(null); };
+      const leave = () => { if (city) { city.off(); city = null; } def = null; OW.mesh.city = null; on.by(null); };
       on.off(() => { leave(); judge(null); land(null); });
       on.frame(dt => {
         t += dt; const near = CITIES.find(c => cam.lon > c.box[0] - 0.4 && cam.lon < c.box[2] + 0.4 && cam.lat > c.box[1] - 0.3 && cam.lat < c.box[3] + 0.3) || null;
-        if (near !== def) { leave(); def = near; if (def) { city = new City(def, on); city.ready.catch(() => {}); on.by(def.by[0], def.by[1]); } }
+        if (near !== def) { leave(); def = near; if (def) { city = new City(def, on); city.ready.catch(() => {}); on.by(def.by[0], def.by[1]); } OW.mesh.city = city; }
         if (!city) { if (t > 1) { t = 0; judge(null); land(null); say('No city has opened such a model here yet. Prague has', 'none'); } return; }
         const photo = L.running.has('aerial'), other = [...L.running.values()].some(o => o.draped && o.def.id !== 'aerial'), live = photo && !other && cam.agl < 90000;
         city.frame(dt, live); clear();
