@@ -124,13 +124,13 @@
   /* ================================================================== */
   const GSW = 'https://storage.googleapis.com/global-surface-water/tiles2021/', FLOOD = { p2013: ['TIV_CUR_TIV_VDS_ZAPLAVA_2013_P', 'Prague in June 2013'], pq100: ['TIV_CUR_TIV_VDS_ZAPL_VLT_Q100_P', 'Prague, once in a hundred years on average'] };
   OW.layer({
-    id: 'floods', group: 'time', name: 'Where the water has been', about: 'Every place a satellite has seen under water since 1984: pale where it came once, deep blue where it always is. Or floods of the last days, or Prague’s great flood of 2013.',
+    id: 'floods', group: 'time', name: 'Where the water has been', about: 'Every place a satellite has seen under water since 1984: pink where it came now and then, blue where it always is. Or floods of the last days, or Prague’s great flood of 2013.',
     source: ['EC JRC and Google, NASA, IPR Praha', 'https://global-surface-water.appspot.com'], licence: 'free with credit', credit: 'Global Surface Water: EC JRC/Google', quiet: true,
     go: [{ name: 'Above the Vltava', lat: 50.0935, lon: 14.4085, agl: 1500, heading: 20, pitch: -38 }, { name: 'The wandering Brahmaputra', lat: 25.3, lon: 89.7, agl: 90000, heading: 0, pitch: -62 }, { name: 'The shrunken Aral Sea', lat: 44.6, lon: 59.6, agl: 420000, heading: 0, pitch: -70 }],
     controls: [{ id: 'kind', type: 'choice', label: 'Show', value: 'ever', options: [['ever', 'where water has been since 1984'], ['now', 'floods seen from space this week'], ['p2013', 'Prague: the flood of 2013'], ['pq100', 'Prague: a hundred-year flood']] }],
     start(on) {
       let d = null; const load = async () => { const k = on.get('kind'); if (d) d.off(); d = null; on.by('', '');
-        if (k === 'ever') { d = on.drape({ url: GSW + 'occurrence/{z}/{x}/{y}.png', max: 13, from: 3, alpha: 0.9, order: 30, glow: 0.22 }); return on.say('Pale: under water once. Deep blue: always'); }
+        if (k === 'ever') { d = on.drape({ url: GSW + 'occurrence/{z}/{x}/{y}.png', max: 13, from: 3, alpha: 0.9, order: 30, glow: 0.22 }); return on.say('Pink: under water now and then. Blue: always'); }
         if (k === 'now') { d = on.drape({ url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Combined_Flood_2-Day/default/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png', max: 9, to: 13, alpha: 0.9, order: 30, glow: 0.3 }); on.by('NASA GIBS', 'https://earthdata.nasa.gov/gibs'); return on.say('Red marks flood water seen in the last two days. Grey had clouds in the way'); }
         d = on.drape({ kind: 'shapes', order: 30, glow: 0.18, area: PRAGUE }); const f = await H.arcgis(on, FS(FLOOD[k][0]), { w: 14.2, s: 49.9, e: 14.75, n: 50.2 }, 'objectid', '&maxAllowableOffset=0.00004', 604800); d.shapes(H.shapes(f, () => ({ fill: '#2f8fe0', alpha: 0.55, line: '#bfe3ff', px: 1.4 }))); on.by('© IPR Praha', IPR.source[1]); on.say(FLOOD[k][1] + (inside(cam.lat, cam.lon, PRAGUE) ? '' : '. Follow the sign to see it')); };
       on.every(0, load); on.onChange(() => load().catch(() => on.say('The source did not answer. Trying again soon.', 'warn')));
