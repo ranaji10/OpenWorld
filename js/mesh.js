@@ -89,9 +89,10 @@
     const walk = (n, out) => {
       n.used = tick; OW.frame.toWorld(n.lat, n.lon, n.c[2], P); const c = OW.view.camera.position, d = Math.hypot(P[0] - c.x, P[1] - c.y, P[2] - c.z); ball.center.set(P[0], P[1], P[2]); ball.radius = n.r;
       const vis = d < n.r * 1.2 || frustum.intersectsSphere(ball); n.vis = vis; const size = d < n.r ? 1e9 : (2 * n.r * f) / d; // what is behind your back is kept coarser: it costs little, and a turn of the head finds something there
-      if (n.kids.length && size > n.th * q * (vis ? 1 : 3.2) * (d > 250 ? 1 + thin * Math.min(1, (d - 250) / 1200) : 1)) {
-        if (kids(n)) { const mine = []; let all = true; for (const i of n.kids) if (!walk(nodes.get(i), mine)) all = false; if (all || n.state !== 2) { for (const k of mine) out.push(k); return all; } out.push(n); return true; } // not all the finer ones are here yet: this one stays for all of them
-        if (n.state === 2) { out.push(n); return true; } return n.res === null; // its children are not known yet
+      const lim = n.th * q * (vis ? 1 : 3.2) * (d > 250 ? 1 + thin * Math.min(1, (d - 250) / 1200) : 1), fits = n.state === 2 && size <= lim * 2.2; // fits: sharp enough to stand in for finer pieces. A piece far too coarse for its place is not shown: the drawn world is the better picture until the fine ones are there
+      if (n.kids.length && size > lim) {
+        if (kids(n)) { const mine = []; let all = true; for (const i of n.kids) if (!walk(nodes.get(i), mine)) all = false; if (all || !fits) { for (const k of mine) out.push(k); return all; } out.push(n); return true; } // not all the finer ones are here yet: this one stays for all of them
+        if (fits) { out.push(n); return true; } return n.res === null; // its children are not known yet
       }
       if (n.res === null) return true; if (n.state === 2) { out.push(n); return true; }
       if (n.state === 0) asks.push([(vis ? 0 : 1e6) - size, n]); n.wanted = tick; return false;
