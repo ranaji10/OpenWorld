@@ -269,7 +269,8 @@ OW.workerMain = function () {
     if (sz === 14 && L.building) { // warmer ground between houses
       aim(ctx, C, z, x, y, sz, 32); ctx.imageSmoothingEnabled = true; ctx.drawImage(urbanWash(T, c.urban), 0, 0, 32, 32);
     }
-    each('landcover', (f, g) => { const k = f.p.class, s = f.p.subclass; fill(g, s === 'garden' || s === 'park' || s === 'village_green' || s === 'flowerbed' ? c.garden : s === 'scrub' || s === 'heath' || s === 'shrubbery' ? c.scrub : c[k] || c.grass); });
+    each('landcover', (f, g) => { const k = f.p.class, s = f.p.subclass; if (under && (k === 'rock' || k === 'sand')) ctx.globalAlpha = 0.3; // the map only knows that it is rock or sand; the satellite knows which colour
+      fill(g, s === 'garden' || s === 'park' || s === 'village_green' || s === 'flowerbed' ? c.garden : s === 'scrub' || s === 'heath' || s === 'shrubbery' ? c.scrub : c[k] || c.grass); ctx.globalAlpha = 1; });
     each('landuse', (f, g) => { const col = LANDUSE[f.p.class]; if (col && f.type === 3) { ctx.globalAlpha = /residential|commercial|retail|industrial|military|railway/.test(f.p.class) ? 0.55 : 0.92; fill(g, col); ctx.globalAlpha = 1; } });
     if (z >= 15) { // soft contact shadow under buildings
       const s = C / (((2 * PI * R * Math.cos(latOf((y + 0.5) / 2 ** z))) / 2 ** z));

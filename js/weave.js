@@ -244,7 +244,8 @@ void main() {
   const old = (a, b) => (a.at || 0) - (b.at || 0);
   async function stock() { if (!me || !OW.firebase) return; try { for (const s of (await me.db.public()).sort(old)) if (!docs.has('w' + s.id)) put(s); } catch (e) { console.info('[streams] the public shelf did not answer:', e.message || e); } }
   let who = null;
-  if (me) me.watch(async u => { const now = u ? u.uid : null; if (now === who) return; who = now;
+  let footSay = () => {}; // the line under the button in the list of layers; set once that list is built
+  if (me) me.watch(async u => { const now = u ? u.uid : null; if (now === who) return; who = now; footSay('', 'none');
     for (const [id, s] of [...docs]) { if (s.public) put(s); else { drop(id); docs.delete(id); } } // what was private leaves with whoever signs out; what is public stays, as anybody's
     if (u) try { for (const s of (await me.db.mine()).sort(old)) put(s); } catch (e) { console.info('[streams] your shelf did not answer:', e.message || e); }
     if (OW.ui && OW.ui.who) OW.ui.who(); });
@@ -271,7 +272,7 @@ void main() {
     const [id, s] = have, next = { ...s, items: [...(s.items || []), it].slice(-300) }; await keep(next); docs.set(id, next); L.turnOff(id); L.turnOn(id); if (OW.ui && OW.ui.show) OW.ui.show(id);
     return `Set down. ${next.items.length} notes of yours stand in the world`;
   }
-  const forget = async id => { const s = docs.get(id); if (s) { try { await me.db.drop(s.id); } catch (e) { if (OW.ui) OW.ui.note(id, 'That could not be taken out just now. Try again in a moment', 'warn'); return; } docs.delete(id); } else keepLocal(local().filter(q => q.id !== id)); drop(id); };
+  const forget = async id => { const s = docs.get(id); if (s) { try { await me.db.drop(s.id); } catch (e) { if (OW.ui) OW.ui.note(id, 'That could not be taken out just now. Try again in a moment', 'warn'); return; } docs.delete(id); } else keepLocal(local().filter(q => q.id !== id)); drop(id); footSay('', 'none'); };
   L.forget = forget;
   const see = async (id, v) => { const s = docs.get(id); if (!s) return; const was = s.public; s.public = v === 'all'; set(id, 'vis', v); if (OW.ui) OW.ui.row(id); try { await keep(s); } catch (e) { s.public = was; set(id, 'vis', was ? 'all' : 'me'); if (OW.ui) { OW.ui.row(id); OW.ui.note(id, 'That could not be saved. Try again in a moment', 'warn'); } } };
   const report = d => window.open('https://github.com/ranaji10/OpenWorld/issues/new?title=' + encodeURIComponent('About a stream: ' + d.name) + '&body=' + encodeURIComponent(`Something is wrong with this stream in Open World.\n\nIts name: ${d.name}\nIts switch: ${d.id}\nWhere it comes from: ${d.kind} ${d.ref}\n\nWhat is wrong with it:\n`), '_blank', 'noopener');
@@ -280,9 +281,8 @@ void main() {
   /* ---------------------------------------------------------------- the loom: signing in, choosing a way, saying who may see it */
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }, esc = H.esc;
   const why = (e, w) => { const m = String((e && e.message) || e); return m.startsWith('say:') ? m.slice(4) : m === 'empty' ? (w.placed ? 'Nothing there that carries a place' : 'Nothing there that I can read as a list') : /signed-out/.test(m) ? 'You were signed out meanwhile. Sign in again and try once more' : /HTTP 4/.test(m) ? (w.url ? 'That address refused. Is it open to everyone?' : 'Nobody of that name there, or what they keep is not open to everyone') : w.url ? 'That address does not let other pages read it. Save the file and choose it instead' : w.pick ? 'I could not read that file as a feed, a list or a table' : 'That place did not answer. Try again in a moment'; };
-  let footSay = () => {};
   function loom(first) {
-    const d = document.getElementById('loom'), box = document.getElementById('loomIn'), put1 = p => { box.replaceChildren(p); box.scrollTop = 0; };
+    const d = document.getElementById('loom'), box = document.getElementById('loomIn'), put1 = p => { box.replaceChildren(p); box.scrollTop = 0; }; footSay('', 'none'); // what the last weaving said is old news now
     const signin = next => {
       const p = el('div', 'one', '<h3>Sign in to weave</h3><p>With an account, what you weave in is kept for you and follows you to every device. For each stream you decide whether it is yours alone or open to every visitor.</p><button type="button" class="act" disabled>Continue with Google</button><p class="note" data-tone="load">Fetching Google’s sign-in</p><p class="fine">Google tells this page your name and your picture. Nothing else is asked for, and nothing is ever posted for you. Your streams are kept in a database in the European Union, run on Google’s Firebase. You can delete your account here, with all of it, whenever you like.</p>'), b = p.querySelector('button'), n = p.querySelector('.note'), say = (t, tone) => { n.textContent = t; n.dataset.tone = tone || ''; };
       if (!me || !me.can) say('Signing in works on the website only: ranaji10.github.io/OpenWorld', 'warn'); else me.load().then(() => { if (me.user) return next(); b.disabled = false; say('', 'none'); }, e => say(me.why(e), 'warn'));
