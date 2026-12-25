@@ -260,7 +260,7 @@ A stream you add yourself is read by your own browser and kept in your own brows
 | [satellite.js](https://github.com/shashwatak/satellite-js) | MIT |
 | [earcut](https://github.com/mapbox/earcut) | ISC |
 | [Maki](https://github.com/mapbox/maki) and [Temaki](https://github.com/rapideditor/temaki) icons | CC0 |
-| [Old Standard](https://github.com/akryukov/oldstand) typeface by Alexey Kryukov | SIL Open Font Licence 1.1 |
+| [Old Standard TT](https://fonts.google.com/specimen/Old+Standard+TT) typeface by Alexey Kryukov | SIL Open Font Licence 1.1 |
 | [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) typeface by Lettersoup | SIL Open Font Licence 1.1 |
 | Plate boundaries in `data/plates.js`: Peter Bird (2003), converted by [Hugo Ahlenius, Nordpil](https://github.com/fraxen/tectonicplates) | Open Data Commons Attribution 1.0 |
 
