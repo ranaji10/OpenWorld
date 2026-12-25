@@ -115,7 +115,7 @@ void main() {
     let tick = 9, called = null; const a = [0, 0, 0];
     on.frame(dt => {
       if (!fly.length) return; const now = Date.now(), here = on.get('where') === 'here'; let n = 0;
-      if (here && !called) called = [cam.lat, cam.lon]; if (!here) called = null;
+      if (!here) called = null; else if (!called || (!cam.flight && G.distance(called[0], called[1], cam.lat, cam.lon) > 320 + cam.agl)) called = [cam.lat, cam.lon]; // called butterflies catch up when you move on
       for (const b of fly) { if (called) { const r = 25 + 260 * Math.sqrt(b.h1), q = G.offset(called[0], called[1], Math.cos(b.h0 * 6.283) * r, Math.sin(b.h0 * 6.283) * r); b.lat = q[0]; b.lon = q[1]; b.far = 0; } else [b.lat, b.lon, b.far] = whereNow(b, home, now, km);
         if (Math.abs(b.lat - cam.lat) < 0.08 && Math.abs(G.wrapLon(b.lon - cam.lon)) < 0.08 / Math.max(0.1, Math.cos(cam.lat * G.D2R)) && cam.agl < 6000) { const g = OW.world.heightAt(b.lat, b.lon); if (g !== null) b.g = g; OW.frame.toWorld(b.lat, b.lon, (b.g ?? cam.ground) + 5 + 9 * b.h1, a); at.array.set([a[0], a[1], a[2], 0.8 + 0.5 * b.h0], n * 4); look.array.set([b.cell[0], b.cell[1], b.h0, 0], n * 4); n++; } }
       geo.instanceCount = n; at.needsUpdate = look.needsUpdate = true; tick += dt; if (tick < 0.5) return; tick = 0;
