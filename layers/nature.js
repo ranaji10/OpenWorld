@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const OW = window.OW, G = OW.geo, H = OW.help, cam = OW.cam;
-  OW.group({ id: 'nature', name: 'Nature and planet', color: '#1c8a3c', mark: 'trail' });
+  OW.group({ id: 'nature', name: 'Nature and planet', color: '#9fd08a', mark: 'trail' });
   const ORBIT = { name: 'Orbit', lat: 25, lon: 40, agl: 11500000, heading: 0, pitch: -89 };
 
   OW.layer({

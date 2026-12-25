@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const OW = window.OW, T = THREE, G = OW.geo, H = OW.help, cam = OW.cam;
-  OW.group({ id: 'stories', name: 'Stories and sounds', color: '#1c8a3c', mark: 'learn', open: true });
+  OW.group({ id: 'stories', name: 'Stories and sounds', color: '#e8a3c0', mark: 'learn', open: true });
 
   /* things sharing one spot are fanned out so each can be clicked */
   const fan = (l, step = 26) => { const n = new Map(); return l.map(p => { const k = p.lat.toFixed(4) + p.lon.toFixed(4), i = n.get(k) || 0; n.set(k, i + 1); if (!i) return p; const a = i * 2.4, r = step * Math.sqrt(i), q = G.offset(p.lat, p.lon, Math.cos(a) * r, Math.sin(a) * r); return { ...p, lat: q[0], lon: q[1] }; }); };

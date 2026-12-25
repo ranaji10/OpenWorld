@@ -175,7 +175,8 @@
   W.init = async () => {
     startWorkers(); cityMaterials(); W.tick = 0;
     const tj = await OW.net.json('https://tiles.openfreemap.org/planet', { keep: 43200 }); W.source = tj.tiles[0];
-    tell({ type: 'config', cfg: { vector: W.source, page: /^http/.test(location.protocol) ? location.origin + '/' : '', winter: OW.sky.winter(OW.cam.lat, OW.time.ms()) } }); W.started = true;
+    const font = (f, range) => [new URL('fonts/' + f, document.baseURI).href, range]; // the workers paint street names and need the lettering themselves
+    tell({ type: 'config', cfg: { vector: W.source, page: /^http/.test(location.protocol) ? location.origin + '/' : '', winter: OW.sky.winter(OW.cam.lat, OW.time.ms()), fonts: [font('sofiasans-latin.woff2', 'U+0000-00FF, U+0131, U+0152-0153, U+2000-206F'), font('sofiasans-latin-ext.woff2', 'U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF')] } }); W.started = true;
   };
   /* a block of houses: straight away with the roof shapes this browser already knows, later once more if OpenStreetMap has better ones */
   function askCity(c, tags) {

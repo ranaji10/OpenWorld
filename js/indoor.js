@@ -33,7 +33,9 @@
     const cell = { polys: [], lines: [], doors: [], names: [] };
     for (const e of els) {
       const t = e.tags || {};
-      if (t.building && !t.indoor) { const q = e.center || (e.type === 'node' ? e : null); if (q && t.name) cell.names.push({ lat: q.lat, lon: q.lon, name: t.name }); continue; }
+      if (!t.indoor && !t.door && !t.entrance) { // what a house is called: best from its own outline, else from the library, station or museum in it
+        const q = e.bounds, lat = q ? (q.minlat + q.maxlat) / 2 : e.lat, lon = q ? (q.minlon + q.maxlon) / 2 : e.lon; if (t.name && lat !== undefined) cell.names.push({ lat, lon, name: t.name, rank: t.building ? 0 : q ? 1 : 2, size: q ? G.distance(q.minlat, q.minlon, q.maxlat, q.maxlon) : 0 }); continue;
+      }
       if (e.type === 'node') {
         if (!t.door && !t.entrance) continue; const w = parseFloat(t.width), lv = t.level !== undefined ? levelsOf(t.level) : [];
         cell.doors.push({ lat: e.lat, lon: e.lon, ent: !!t.entrance, main: t.entrance === 'main', lv: lv.length ? lv : null, w: w > 0.6 && w < 12 ? w : t.entrance === 'main' || t.door === 'revolving' ? 2.4 : t.door === 'sliding' || t.door === 'no' ? 1.9 : 1.35 }); continue;
@@ -142,8 +144,9 @@
       }
       x.ways = cand.filter(w => w.p.ready && w.p.levels.includes(g) && (w.h === null || Math.abs(w.h + 0.12 - y0) <= 1.5)); // a door whose doorstep is far above or below this floor leads to another one
     }
-    // names of the houses themselves
-    for (const cell of I.cells.values()) if (cell.data) for (const n of cell.data.names) { let best = null, bd = 30; Ph.near(n.lat, n.lon, 30, -1e9, (c, b, x, z) => { const p = c.plans && c.plans[b]; if (!p || !p.X) return; const d = W.inside(c, b, x, z) ? 0 : Ph.edge(c, b, x, z, N).d; if (d < bd) { bd = d; best = p; } }); if (best && !best.X.name) best.X.name = n.name; }
+    // what the houses are called. A name that belongs to something much larger than the house (a campus) is not its name
+    for (const x of Xs.values()) x.named = 9;
+    for (const cell of I.cells.values()) if (cell.data) for (const n of cell.data.names) { let best = null, bd = n.rank === 2 ? 0.01 : 30; Ph.near(n.lat, n.lon, 30, -1e9, (c, b, x, z) => { const p = c.plans && c.plans[b]; if (!p || !p.X || p.gy === undefined) return; const d = W.inside(c, b, x, z) ? 0 : Ph.edge(c, b, x, z, N).d; if (d < bd) { bd = d; best = p; } }); if (best && n.rank < best.X.named && !(n.rank === 1 && n.size > best.r * 5)) { best.X.name = n.name; best.X.named = n.rank; } }
     for (const p of all) { if (p.hidden && (!I.on || !I.on.X || p.X !== I.on.X)) shell(p, false); marks(p); }
   }
 
@@ -272,7 +275,7 @@
       if (!p.ready) { if (p.mesh) { drop(p.mesh); p.mesh = null; } continue; }
       p.c.frame.toWorld(cam.lat, cam.lon, 0, tmp); const d = Math.hypot(tmp[0] - p.cx, tmp[2] - p.cz) - p.r, here = X && p.X === X, up = W.standing(p.c, p.b);
 
-      if (p.gate) p.gate.group.visible = up && d < 900; if (p.signs) p.signs.group.visible = up && d < 420 && !here;
+      if (p.gate) p.gate.group.visible = up && d < 900; if (p.signs) p.signs.group.visible = up && d < 420 && !on; // indoors no signs show through the walls
       shell(p, !!here && p !== on);
       const want = !up ? null : here ? (p.levels.includes(I.level) ? I.level : null) : d < 90 && low && p.levels.includes(p.X.g) ? p.X.g : null;
       if (want === null) { if (p.mesh) { drop(p.mesh); p.mesh = null; } }

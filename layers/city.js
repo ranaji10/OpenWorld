@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const OW = window.OW, T = THREE, G = OW.geo, H = OW.help, cam = OW.cam, U = OW.U;
-  OW.group({ id: 'city', name: 'City up close', color: '#f5c400', mark: 'trail' });
+  OW.group({ id: 'city', name: 'City up close', color: '#ecd96a', mark: 'trail' });
   const OSM = { source: ['OpenStreetMap', 'https://www.openstreetmap.org/copyright'], licence: 'ODbL' };
   const { inside, PRAGUE, IPR, FS, wms } = OW.kit, up = s => { s = String(s ?? ''); return s ? s[0].toUpperCase() + s.slice(1) : ''; }, P_CREDIT = '© IPR Praha, CC BY 4.0', O_CREDIT = '© OpenStreetMap contributors';
 

@@ -127,7 +127,7 @@ void main() {
     on.every(def.every || 1800, async () => { const items = await def.load(on); build(items); if (!fly.length) on.count(signs.items.length, 'thing set down where it belongs', 'things set down where they belong'); });
   }
   const CONTROLS = () => [{ id: 'where', type: 'choice', label: 'The butterflies', value: 'far', options: [['far', 'are wherever their journey has taken them'], ['here', 'come to me']] }, { id: 'near', type: 'button', label: 'Take me to the nearest one', stop: 'Take me to the nearest one' }];
-  OW.group({ id: 'streams', name: 'Streams woven in', color: '#f5c400', mark: 'learn', open: true, foot: () => form() });
+  OW.group({ id: 'streams', name: 'Streams woven in', color: '#f0c690', mark: 'learn', open: true, foot: () => form() });
   OW.stream = def => { const d = { group: 'streams', quiet: true, licence: 'as given by its source', ...def, controls: [...(def.controls || []), ...CONTROLS().map(c => (c.id === 'where' && def.where ? { ...c, value: def.where } : c))], load: def.load || (async on => read(await on.text(def.url, { keep: 300 }))), start(on) { weave(on, d); } }; OW.layer(d); return d; };
   OW.weave = { read, field, hash };
 

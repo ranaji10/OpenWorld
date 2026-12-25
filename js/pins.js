@@ -1,21 +1,22 @@
-/* Open World: markers (little trail signs), pulses on the ground, photo boards, and picking.
+/* Open World: markers (rings on thin stems), pulses on the ground, photo boards, and picking.
    All markers of a layer are one draw call, so thousands of them stay cheap. */
 (function () {
   'use strict';
   const OW = window.OW, T = THREE, G = OW.geo, U = OW.U;
   const CELL = 64, COLS = 32, ROWS = 16;
 
-  /* ---- one shared sheet of sign pictures ---- */
+  /* ---- one shared sheet of marker pictures ---- */
   const cv = document.createElement('canvas'); cv.width = CELL * COLS; cv.height = CELL * ROWS; const cx = cv.getContext('2d');
   const sheet = new T.CanvasTexture(cv); sheet.colorSpace = T.NoColorSpace; sheet.flipY = false; sheet.generateMipmaps = true; sheet.minFilter = T.LinearMipmapLinearFilter; sheet.anisotropy = 4;
   const cells = new Map(); let used = 0, dirty = false;
   function cell(icon, text, color, dark) {
     const k = (icon || '') + '|' + (text || '') + '|' + color + (dark ? 'd' : ''); let c = cells.get(k); if (c) return c;
     const i = used < COLS * ROWS ? used++ : COLS * ROWS - 1, x = (i % COLS) * CELL, y = Math.floor(i / COLS) * CELL; c = [i % COLS, Math.floor(i / COLS)]; cells.set(k, c);
-    cx.save(); cx.translate(x, y); cx.clearRect(0, 0, CELL, CELL); cx.beginPath(); cx.roundRect(5, 5, 54, 54, 7); cx.fillStyle = dark ? '#000' : '#fff'; cx.fill(); cx.save(); cx.clip(); cx.fillStyle = color; cx.fillRect(5, 47, 54, 12); cx.restore(); cx.lineWidth = 3; cx.strokeStyle = '#000'; cx.stroke();
-    cx.fillStyle = dark ? '#fff' : '#000';
-    if (text) { let s = 30; do { cx.font = `700 ${s}px Signika, "Segoe UI", sans-serif`; s -= 1; } while (cx.measureText(text).width > 48 && s > 11); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, 32, 27.5); }
-    else { let d = OW.icons[icon] || OW.icons.dot, ev = 'nonzero'; if (d[0] === '!') { ev = 'evenodd'; d = d.slice(1); } cx.translate(32 - 16.5, 27 - 16.5); cx.scale(2.2, 2.2); cx.fill(new Path2D(d), ev); }
+    // a ring in the colour of its layer round a dark disc, with a white sign or a few letters in it; the dark kind is filled instead
+    cx.save(); cx.translate(x, y); cx.clearRect(0, 0, CELL, CELL); cx.beginPath(); cx.arc(32, 32, 26.5, 0, 6.2832); cx.fillStyle = dark ? color : 'rgba(27, 25, 23, .92)'; cx.fill(); cx.lineWidth = 3.4; cx.strokeStyle = dark ? '#1b1917' : color; cx.stroke();
+    cx.fillStyle = dark ? '#1b1917' : '#f4efe6';
+    if (text) { let s = 28; do { cx.font = `700 ${s}px "Sofia Sans", "Segoe UI", sans-serif`; s -= 1; } while (cx.measureText(text).width > 41 && s > 10); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, 32, 33.5); }
+    else { let d = OW.icons[icon] || OW.icons.dot, ev = 'nonzero'; if (d[0] === '!') { ev = 'evenodd'; d = d.slice(1); } cx.translate(32 - 14.25, 32 - 14.25); cx.scale(1.9, 1.9); cx.fill(new Path2D(d), ev); }
     cx.restore(); dirty = true; return c;
   }
 
@@ -36,7 +37,7 @@ float px(float d) { return iTex.z * uScale * mix(36., 19., smoothstep(120., 5000
   });
   const stem = OW.gfx.material({
     transparent: true, depthWrite: false, uniforms: { uView: U.uView, uCamA, uScale },
-    vs: HEAD + `void main(){ vec4 a = projectionMatrix * viewMatrix * vec4(iBase, 1.), b = projectionMatrix * viewMatrix * vec4(iPos, 1.); vec4 c = position.y > .5 ? b : a; c.x += position.x * 2.6 * 2. / uView.x * c.w; vFade = (1. - hidden(iPos)) * step(.01, iTex.z); gl_Position = vFade < .01 || a.w < .1 || b.w < .1 ? vec4(2., 2., 2., 1.) : c; }`,
+    vs: HEAD + `void main(){ vec4 a = projectionMatrix * viewMatrix * vec4(iBase, 1.), b = projectionMatrix * viewMatrix * vec4(iPos, 1.); vec4 c = position.y > .5 ? b : a; c.x += position.x * 1.7 * 2. / uView.x * c.w; vFade = (1. - hidden(iPos)) * step(.01, iTex.z); gl_Position = vFade < .01 || a.w < .1 || b.w < .1 ? vec4(2., 2., 2., 1.) : c; }`,
     fs: `varying float vFade; void main(){ gl_FragColor = vec4(vec3(mix(.04, .75, nightAt(vec3(0., 1., 0.)))), .75 * vFade); }`,
   });
   const ringGeo = (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); return g; })();

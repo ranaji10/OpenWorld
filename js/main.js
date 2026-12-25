@@ -2,19 +2,19 @@
 (function () {
   'use strict';
   const OW = window.OW, T = THREE, G = OW.geo, U = OW.U, cam = OW.cam;
-  const canvas = document.getElementById('world'), boot = document.getElementById('boot'), bootSay = t => { const p = boot.querySelector('p'); if (p) p.textContent = t; };
+  const canvas = document.getElementById('world'), boot = document.getElementById('boot'), bootSay = t => { const p = document.getElementById('bootSay'); if (p) p.textContent = t; };
   let renderer; try { renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { bootSay('This needs WebGL 2, and your browser has it switched off. Turn on graphics acceleration in the browser settings and reload.'); boot.classList.add('stuck'); return; }
   OW.gfx.ready(renderer); renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(cam.fov, 1, 0.3, 1e5); scene.matrixWorldAutoUpdate = true;
   let lost = false;
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; boot.classList.remove('gone'); bootSay('The graphics card took a break. Picking up where you were'); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; boot.classList.remove('gone', 'ready'); document.getElementById('go').hidden = true; bootSay('The graphics card took a break. Picking up where you were'); });
   canvas.addEventListener('webglcontextrestored', () => { lost = false; OW.world.restart(); OW.gfx.ready(renderer); OW.pins.redraw(); setTimeout(() => boot.classList.add('gone'), 2500); });
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const view = (OW.view = { scene, camera, renderer, canvas, ratio: 1, fps: 60, shadows: true, bloom: true, scale: 1, look: { grain: 0.05, vignette: 0.3, grade: 1, bloom: 0.55 } });
 
   /* #lat,lon,height above ground,heading,pitch opens the world at that spot */
   const m = /^#(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash); let agl0 = cam.agl; if (m && Math.abs(+m[1]) <= 90) { cam.lat = Math.max(-84.9, Math.min(84.9, +m[1])); cam.lon = G.wrapLon(+m[2]); agl0 = +(m[3] || 200); cam.heading = +(m[4] || 0); cam.pitch = +(m[5] || -15); cam.ground = 0; cam.h = agl0; cam.agl = agl0; bootSay('Unfolding the map'); }
-  view.linked = !!m; // opened from a shared address: go straight there, without the title
+  view.linked = !!m; if (OW.intro) OW.intro.on = !view.linked; // opened from a shared address: go straight there, without the title
   const wanted = ((/[#&]on=([\w,-]+)/.exec(location.hash) || [])[1] || '').split(',').filter(Boolean).slice(0, 12); // layers named in the address are switched on once the ground is there
   OW.frame = new G.Frame(cam.lat, cam.lon);
 
@@ -96,7 +96,7 @@ void main() {
     u.uGlow.value = glow ? L.bloom : 0; u.uGrain.value = L.grain; u.uVig.value = L.vignette; u.uGrade.value = L.grade; u.uSeed.value = seed;
     renderer.setRenderTarget(null); renderer.render(soft.scene, flat);
     frames++; if (now - since > 1000) { view.fps = Math.round((frames * 1000) / (now - since)); frames = 0; since = now; tune(now); if (OW.ui) OW.ui.second(); }
-    if (!settled && OW.world.started && (OW.world.settled || now - began > 14000) && OW.world.stats.ground > 3) { settled = true; view.settled = true; boot.classList.add('gone'); if (OW.ui && OW.ui.ready) OW.ui.ready(); for (const id of wanted) OW.layers.turnOn(id); }
+    if (!settled && OW.world.started && (OW.world.settled || now - began > 14000) && OW.world.stats.ground > 3) { settled = true; view.settled = true; if (OW.ui && OW.ui.ready) OW.ui.ready(); else boot.classList.add('gone'); for (const id of wanted) OW.layers.turnOn(id); } // the title stays up until you say you want in (js/ui.js)
   }
 
   /* Keep it smooth, but only by steps that help. Each step down is checked a few seconds later: if the pictures did not
@@ -135,5 +135,6 @@ void main() {
     scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
   OW.world.init().then(async () => { began = performance.now(); cam.h = cam.ground + agl0; const w = warm(); requestAnimationFrame(frame); await w; }, e => { bootSay('The map server did not answer. Check your connection and reload the page.'); boot.classList.add('stuck'); console.error(e); });
-  document.fonts.ready.then(() => OW.pins.redraw()).catch(() => {});
+  /* markers are painted on a sheet with the same lettering as the page: paint them again once it has arrived */
+  Promise.all([document.fonts.load('700 30px "Sofia Sans"'), document.fonts.ready]).then(() => OW.pins.redraw()).catch(() => {});
 })();

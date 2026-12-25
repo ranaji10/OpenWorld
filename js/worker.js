@@ -319,7 +319,7 @@ OW.workerMain = function () {
     for (const f of l.feats) {
       const n = f.p.name; if (!n || f.type !== 2) continue;
       const g = T.geom(f), big = /primary|secondary|trunk|tertiary/.test(f.p.class), size = (big ? 5.2 : 3.9) * a.m, v = a.view, pad = 90 * a.m;
-      ctx.font = `600 ${size}px Signika, "Segoe UI", sans-serif`;
+      ctx.font = `600 ${size}px "Sofia Sans", "Segoe UI", sans-serif`;
       const tw = ctx.measureText(n).width, step = Math.max(tw * 2.2, 170 * a.m);
       for (const part of g) {
         if (!hit(part.box, [v[0] - pad, v[1] - pad, v[2] + pad, v[3] + pad])) continue;
@@ -450,7 +450,15 @@ OW.workerMain = function () {
 
   /* ------------------------------------------------------------------ job: ground */
   const N = 32; // terrain squares per tile side
+  /* Street names are painted here, and a worker does not get the fonts of the page: it has to fetch its own copy.
+     The first street names wait a moment for it; if it does not come (a page opened from disk), they are set in a font of the computer. */
+  let lettered = Promise.resolve();
+  function letters(list) {
+    if (!list || !self.FontFace || !self.fonts) return;
+    lettered = Promise.race([Promise.all(list.map(([u, range]) => new FontFace('Sofia Sans', `url(${u}) format("woff2")`, { weight: '300 800', unicodeRange: range }).load().then(f => self.fonts.add(f)))).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+  }
   async function ground(j) {
+    if (j.z >= 15) await lettered;
     const { z, x, y, paintOnly } = j, C = j.size || 512, sz = Math.min(z, 14), k = 2 ** (z - sz);
     const s1 = 2 ** z, active = overlays.filter(o => z >= (o.from || 0) && z <= (o.to ?? 99) && (!o.box || hit(o.box, [x / s1, y / s1, (x + 1) / s1, (y + 1) / s1])));
     const [T, D] = await Promise.all([vector(sz, Math.floor(x / k), Math.floor(y / k)).catch(() => EMPTY), dem(z, x, y)]);
@@ -630,7 +638,7 @@ OW.workerMain = function () {
     if (L) for (const f of L.feats) {
       if (f.p.hide_3d) continue;
       const tag = colour(f.p.colour), H = f.p.render_height > 0 ? f.p.render_height : 5, lift = f.p.render_min_height > 0 ? f.p.render_min_height : 0;
-      if (lift < H) for (const poly of T.geom(f)) { const o = poly[0], cell = (v => (v < 0 ? 0 : v > 3 ? 3 : v)); jobs.push([Math.abs(area2(o) / 2) * mpu * mpu * H, poly, tag, H, lift, cell(Math.floor((o[0] / ext) * 4)) + 4 * cell(Math.floor((o[1] / ext) * 4)), null]); }
+      if (lift < H) for (const poly of T.geom(f)) { const o = poly[0], cell = (v => (v < 0 ? 0 : v > 3 ? 3 : v)), ar = Math.abs(area2(o) / 2) * mpu * mpu; jobs.push([ar * H, poly, tag, H, lift, cell(Math.floor((o[0] / ext) * 4)) + 4 * cell(Math.floor((o[1] / ext) * 4)), null, ar, !(f.p.render_height > 0) || f.p.render_height === 5]); } // the last: nobody has mapped how high it is (the tiles then say 5 m)
     }
     // what OpenStreetMap says about roofs: each line goes to the outline its point falls in, and of stacked parts to the one whose height fits
     if (tags && jobs.length) {
@@ -641,6 +649,25 @@ OW.workerMain = function () {
         for (const n of l) { const j = jobs[n], poly = j[1], b = poly.box; if (r.tx < b[0] || r.tx > b[2] || r.ty < b[1] || r.ty > b[3] || !ringHas(poly[0], r.tx, r.ty)) continue; let inHole = false; for (let q = 1; q < poly.length; q++) if (ringHas(poly[q], r.tx, r.ty)) inHole = true; if (inHole) continue; const sc = (r.h ? Math.abs(j[3] - r.h) : 0) + (r.minh ? Math.abs(j[4] - r.minh) : j[4] ? 4 : 0) + Math.abs(area2(poly[0])) * 1e-9; if (sc < bs) { bs = sc; best = n; } }
         if (best >= 0 && (!jobs[best][6] || (r.shape && !jobs[best][6].shape))) jobs[best][6] = r;
       }
+    }
+    /* Heights nobody has mapped. Left at 5 m, a block of flats would stand as low as a garage. What OpenStreetMap itself says
+       comes first (a height, or a number of storeys). Otherwise a house takes the usual height of the mapped houses round it
+       (in its sixteenth of the tile, else in the whole tile), a little less if it is small; and where nothing at all is mapped,
+       closely built streets are taken to be town houses. The order of the houses does not depend on any of this. */
+    if (jobs.length) {
+      const plot = ((2 * PI * R * Math.cos((lat * PI) / 180)) / s / 4) ** 2, first = jobs.map(j => j[3]);
+      const settle = told => {
+        const seen = Array.from({ length: 17 }, () => []), cover = new Float32Array(16);
+        for (const j of jobs) { const r = told ? j[6] : null; if (j[8] && r && (r.h > 0 || r.levels > 0)) { j[3] = Math.max(j[4] + 2.5, r.h > 0 ? r.h : r.levels * 3.1 + 1.2); j[8] = false; } if (!j[4]) cover[j[5]] += j[7]; if (!j[8] && !j[4] && j[7] > 60) { seen[j[5]].push(j[3]); seen[16].push(j[3]); } }
+        const usual = seen.map((a, i) => (a.length >= (i < 16 ? 5 : 12) ? a.sort((p, q) => p - q)[a.length >> 1] : 0));
+        for (const j of jobs) {
+          if (!j[8] || j[4] || j[7] < 45 || (j[6] && /^(garage|garages|carport|shed|hut|roof|greenhouse|kiosk|cabin|hangar|stadium)$/.test(j[6].b))) continue;
+          const o = j[1][0], k = cover[j[5]] / plot, near = usual[j[5]] || usual[16] || (k > 0.3 ? 13.5 : k > 0.17 ? 8.5 : 0); if (!near) continue;
+          j[3] = Math.min(42, Math.max(4.2, near * (j[7] < 90 ? 0.62 : j[7] < 200 ? 0.86 : 1) * (0.86 + 0.28 * hash(Math.round(x * 4096 + o[0]), Math.round(y * 4096 + o[1])))));
+        }
+      };
+      settle(false); for (const j of jobs) j[0] = j[7] * j[3]; // the order of the houses, and which are left out first in the distance, go by what the tiles alone say, so neither changes when the roofs arrive
+      if (tags) { jobs.forEach((j, i) => { j[3] = first[i]; }); settle(true); }
     }
     jobs.sort((a, b) => a[5] - b[5] || b[0] - a[0]);
     // per cell: where its triangles start, and where the big, the middle and all buildings end; then its box
@@ -751,7 +778,7 @@ OW.workerMain = function () {
         else if (planes) { solid.a[sk + 3] = 2; roofp.need(1 + planes.length * 3); roofp.a[roofp.n++] = planes.length; for (const f of planes) { roofp.a[roofp.n++] = f[0]; roofp.a[roofp.n++] = f[1]; roofp.a[roofp.n++] = f[2] + y0; } }
         else if (rad) { solid.a[sk + 3] = 3; let rm = 0; for (let i = 0; i < X.length; i++) rm = Math.max(rm, Math.hypot(X[i] - rad[0], Z[i] - rad[1])); roofp.need(4); roofp.a[roofp.n++] = rad[0]; roofp.a[roofp.n++] = rad[1]; roofp.a[roofp.n++] = rm; roofp.a[roofp.n++] = shape === 'pyramidal' ? 0 : 1; }
         info.need(8); const k = info.n; info.a[k] = base + y0; info.a[k + 1] = ridge + y0; info.a[k + 2] = first; info.a[k + 3] = vtx - first; put((x + cx / ext) / s, (y + cy / ext) / s, 0, tmp, 0); info.a[k + 4] = tmp[0]; info.a[k + 5] = tmp[2]; info.a[k + 6] = ar; info.a[k + 7] = H; info.n += 8;
-        const e = cell * 4; if (size > 1500) cells[e + 1] = idx.n; if (size > 480) cells[e + 2] = idx.n; cells[e + 3] = idx.n;
+        const e = cell * 4; if (size > 3400) cells[e + 1] = idx.n; if (size > 1100) cells[e + 2] = idx.n; cells[e + 3] = idx.n;
       }
     }
     while (at < 15) { at++; cells.fill(idx.n, at * 4, at * 4 + 4); }
@@ -806,7 +833,7 @@ OW.workerMain = function () {
   const JOBS = { ground, city, pois, features, tri };
   self.onmessage = async e => {
     const m = e.data;
-    if (m.type === 'config') { Object.assign(cfg, m.cfg); return; }
+    if (m.type === 'config') { Object.assign(cfg, m.cfg); letters(m.cfg.fonts); return; }
     if (m.type === 'overlays') { overlays = m.list; return; }
     if (m.type === 'shapes') { if (m.data) overlayData.set(m.id, m.data); else overlayData.delete(m.id); return; }
     try { const [out, move] = await JOBS[m.type](m); self.postMessage({ id: m.id, ok: true, out }, move); }

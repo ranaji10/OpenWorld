@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const OW = window.OW, G = OW.geo, H = OW.help, cam = OW.cam, U = OW.U, W = OW.world;
-  OW.group({ id: 'time', name: 'Through time', color: '#d4202a', mark: 'local', open: true });
+  OW.group({ id: 'time', name: 'Through time', color: '#b9a5ee', mark: 'local', open: true });
   const inside = (la, lo, b) => lo > b[0] && lo < b[2] && la > b[1] && la < b[3], PRAGUE = [14.22, 49.94, 14.71, 50.18], CZ = [12.09, 48.55, 18.86, 51.06];
   const IPR = { source: ['IPR Praha', 'https://geoportalpraha.cz/en'], licence: 'CC BY 4.0', credit: '© IPR Praha' };
   const FS = n => `https://mp.iprpraha.cz/arcgis/rest/services/Hosted/${n}/FeatureServer/0`;

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const OW = window.OW, G = OW.geo, H = OW.help;
-  OW.group({ id: 'ground', name: 'The ground as another map', color: '#0b5fa5', mark: 'cycle' });
+  OW.group({ id: 'ground', name: 'The ground as another map', color: '#7fd1c0', mark: 'cycle' });
   const pic = o => OW.layer(H.picture({ group: 'ground', ...o })), CZ = [12.05, 48.5, 18.9, 51.1];
   const day = h => new Date(Date.now() - h * 3600000).toISOString().slice(0, 10);
 

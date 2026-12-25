@@ -93,7 +93,7 @@
       const move = (a, b) => { if (low) { const [lo, hi] = span(); if (Ph.step(cam, a, b, lo, hi, rad)) { const q = 1 - Math.min(1, dt * 6); cam.v[0] *= q; cam.v[1] *= q; } } else if (Math.abs(a) + Math.abs(b) > 1e-6) { const p = G.offset(cam.lat, cam.lon, a, b); cam.lat = clamp(p[0], -84.9, 84.9); cam.lon = p[1]; } };
       if (!walk && low) { const [lo, hi] = span(), top = Ph.within(cam.lat, cam.lon, lo, hi); if (top !== null) cam.h = top + EYE; } // a house grew round you: up to its roof
       move(cam.v[0] * dt, cam.v[1] * dt);
-      const h0 = cam.h; cam.h += cam.v[2] * dt;
+      const h0 = cam.h; if (walk) cam.v[2] = 0; else cam.h += cam.v[2] * dt; // on foot only the floor moves you up and down: speed left over from a descent must not push you through a roof
       if (Math.abs(zoom) > 0.0004) { // zoom slides along the line of sight, so the thing you look at stays put
         const z = zoom * (1 - Math.exp(-dt * 11)); zoom -= z; if (walk && zoom + z > 0.02) { cam.mode = 'fly'; if (OW.ui) OW.ui.mode(); }
         if (cam.mode === 'fly') { const a = Math.max(2, cam.agl), b = clamp(a * Math.exp(z), EYE, 3.2e7); cam.h += b - a; if (cam.pitch < -7 && a < 3e5) { const go2 = Math.min((a - b) / Math.tan(-cam.pitch * G.D2R), Math.abs(a - b) * 7); move(Math.sin(r) * go2, Math.cos(r) * go2); } }
@@ -107,7 +107,7 @@
       } else { // flying: what was below you before this step still carries you, so you land on roofs instead of sinking into them
         const top = Math.max(h0, cam.h), fl = (low ? Ph.floor(cam.lat, cam.lon, top - EYE) : null) ?? cam.ground; cam.floor = fl;
         if (low && cam.h > h0) { const c = Ph.ceiling(cam.lat, cam.lon, h0 + rad); if (cam.h > c - rad) { cam.h = Math.max(h0, c - rad); cam.v[2] = 0; } }
-        cam.h = clamp(cam.h, fl + EYE, 3.2e7); if ((cam.h < fl + 2.3 && up < 0) || (low && OW.indoor && OW.indoor.at(cam.lat, cam.lon, cam.h))) { cam.mode = 'walk'; cam.fall = 0; if (OW.ui) OW.ui.mode(); } // indoors you walk
+        cam.h = clamp(cam.h, fl + EYE, 3.2e7); if ((cam.h < fl + 2.3 && up < 0) || (low && OW.indoor && OW.indoor.at(cam.lat, cam.lon, cam.h))) { cam.mode = 'walk'; cam.fall = 0; cam.v[2] = 0; if (OW.ui) OW.ui.mode(); } // indoors you walk
       }
       const m = maxPitch(cam.h); if (cam.pitch > m) cam.pitch += (m - cam.pitch) * Math.min(1, dt * 3);
     }

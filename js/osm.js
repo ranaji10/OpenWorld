@@ -37,8 +37,10 @@
   /* what this browser already knows about a block, without asking anybody: the lines, or null */
   R.known = (x, y) => OW.net.recall('csv:' + roofQ(x, y), KEEP);
 
-  /* ---- interiors: rooms, corridors, walls and doors with a floor number, in a box of ground; and the names of the houses there ---- */
-  const indoorQ = b => `(way[indoor~"^(room|area|corridor|wall|column)$"](${b});relation[indoor~"^(room|area|corridor)$"](${b});node[door](${b});node[entrance](${b}););out body geom 6000;wr[building][name](${b});out tags center 300;`;
+  /* ---- interiors: rooms, corridors, walls and doors with a floor number, in a box of ground; and what the houses there are called.
+     The name of a house is as often on the library, station or museum in it as on its outline, so those are asked for too ---- */
+  const NAMED = 'wr[building][name](B);nwr[amenity~"^(library|university|college|school|hospital|townhall|theatre|cinema|arts_centre|community_centre|marketplace|courthouse)$"][name](B);nwr[shop~"^(mall|department_store)$"][name](B);nwr[railway=station][name](B);nwr[aeroway=terminal][name](B);nwr[tourism~"^(museum|gallery)$"][name](B);';
+  const indoorQ = b => `(way[indoor~"^(room|area|corridor|wall|column)$"](${b});relation[indoor~"^(room|area|corridor)$"](${b});node[door](${b});node[entrance](${b}););out body geom 6000;(${NAMED.replace(/B/g, b)});out tags bb 400;`;
   R.indoor = b => ask(indoorQ(b));
   R.indoorKnown = b => OW.net.recall('json:' + indoorQ(b), KEEP);
 })();

@@ -10,7 +10,7 @@ No account, no keys, no installation, no server. Everything is plain files in th
 
 Use the address above, or double-click `index.html` in this folder. You need an internet connection and a browser with graphics acceleration on. It was tested in Brave on Windows.
 
-You start above Vítězné náměstí in Prague, where this world began, with the weather, sun and moon of this very minute. From there the whole Earth is open.
+A title comes first. Once the map behind it has unfolded, press **Enter**. You start above Dejvice in Prague, where this world began, with the weather, sun and moon of this very minute. From there the whole Earth is open. An address that somebody sent you skips the title and opens at its spot.
 
 ## Move around
 
@@ -22,13 +22,24 @@ You start above Vítězné náměstí in Prague, where this world began, with th
 | Scroll | zoom, all the way out to orbit |
 | Double-click | go to that spot |
 | F | switch between walking and flying |
+| Page Up, Page Down | one floor up or down, inside a house |
 | P | show speed and detail numbers |
 
-The wooden post on the right jumps between street, rooftops, city, country and orbit. The slider at the bottom changes the hour, and **Now** brings back the present.
+The scale on the right jumps between street, rooftops, city, country and orbit, and shows how high you are. The line at the bottom is the day: bright where the sun is up at this place, dim where it is night. Slide along it to change the hour; **Now** brings back the present.
 
-The search box takes any place, address or coordinates. Click into it and the signpost offers eight places from around the world, different each time, and **Where I am now**, which asks your browser for your position and tells nobody else.
+**Go to a place** takes any place, address or coordinates. Click into it and it offers eight places from around the world, different each time, each with an arrow that shows which way it lies from where you look, and **Where I am now**, which asks your browser for your position and tells nobody else.
+
+**Layers** opens the switches. They slide in from the left and out again.
 
 **Every view has an address.** Once you move, the address bar holds your spot and the layers that are on, like `#35.67200,139.75000,1300,20,-45&on=timemachine,aerial`. Bookmark it or send it to a friend, and it opens exactly there.
+
+## Solid houses, and houses you can walk into
+
+Houses are solid. You cannot walk or fly through a wall: you slide along it. Roofs carry you, so you can land on one, walk across it, and fall off its edge. Passages under houses can be walked through.
+
+Where somebody has mapped the inside of a house in OpenStreetMap (rooms, corridors, doors, each with its floor), the house is open. A **lit doorway** in its wall and a sign above it mark each way in. Walk through, or press **Go in** when you stand near. Inside you walk between the real walls and through the real doors, the rooms carry their names, and the arrows beside the name of the house take you to its other floors. Libraries, stations, shopping centres and universities are the most likely to be mapped. The National Technical Library, a short walk from where you start, is one.
+
+Roofs have the shape that OpenStreetMap gives them, and where nobody has written one down, a shape that fits the outline of the house and the part of the world it stands in.
 
 ## Layers that know where you are
 
@@ -66,10 +77,23 @@ To build a stream into the world for everyone, add one block to `layers/streams.
 
 - **Two layers need a website.** *Weather balloons in flight* and *Railways in detail* refuse pages opened from a disk. They work at the address above.
 - **Starlink swarm** comes from a list that CelesTrak gives out once every two hours. If you clear the browser data in between, wait a little.
-- **What is real and what is not.** Streets, building outlines, heights, terrain and everything in the layers are real data. Facades, windows and the trees in parks are invented to fill the gaps. Some heights in the map are estimates. A butterfly's journey is invented too: only its words and its birthday are real.
+- **What is real and what is not.** Streets, building outlines, terrain and everything in the layers are real data. So are roof shapes, wall and roof materials and heights wherever OpenStreetMap has them, and the rooms, doors and floors of the houses you can enter. Invented to fill the gaps: facades and windows, the trees in parks, a roof shape where none is mapped, and the height of a house nobody has measured (it takes the usual height of the measured houses round it). Inside a house the height of a storey, the colours and the ceilings are invented, and a room without a mapped door gets one towards the corridor. A house without a mapped entrance gets one, and its sign says so. A butterfly's journey is invented too: only its words and its birthday are real.
 - **The far north and south.** The map data ends at 85 degrees, so you can fly to Svalbard and the coast of Antarctica but not stand on the poles.
 - **Thin places.** Where few volunteers have mapped, towns have fewer houses and layers have less to show. The world says so instead of pretending.
-- **If the picture stutters**, the world lowers its own detail after a few seconds. If your graphics card resets, it picks up where you were.
+- **If the picture stutters**, the world lowers its own detail after a few seconds, checks whether that helped, and takes the step back if it did not. If your graphics card resets, it picks up where you were.
+- **Roofs and interiors arrive a moment after the houses.** They are asked from servers that volunteers run, one question at a time and only while you are low and unhurried, and every answer is kept in your browser for eight days. If no server answers, nothing breaks: roofs stay guessed and houses stay shut.
+
+## How it looks, and why
+
+The world is the picture and the interface is its caption. It keeps to the left edge and the bottom, so the middle stays free.
+
+- **Two voices.** An atlas serif, Old Standard, says what places and things are called. An instrument sans, Sofia Sans, gives readings and controls. Water is set in italics and land upright, as on a map.
+- **One shape.** The ring: every button, switch and marker, the reading on the height scale, the handle on the day line. A ring that is chosen fills from the middle, like an iris opening.
+- **One colour** besides chalk white: the colour of the sunlight where you are. Straw at noon, amber at the golden hour, silver at night.
+- **A place is announced when you arrive**, in large letters for a few seconds, the way a film titles a new scene. Nothing else moves unless you did something.
+- **The picture is treated like film:** soft edges, a little glow round bright light, darker corners, a fine grain.
+
+All of it is in `css/style.css`, with the reasons written at the top.
 
 ## How it is published
 
@@ -117,8 +141,8 @@ A card can also hold a picture (`img: 'photos/bench.jpg'`), rows of facts and a 
 |---|---|
 | `index.html` | open this |
 | `layers/` | the switches, one file per group. `streams.js` holds the streams, `time.js` the time machine and its archives |
-| `js/` | the engine: streaming, drawing, sky, controls, signs, interface, and `weave.js` for streams |
-| `css/`, `data/` | the look, the font, the icons, the star catalogue, the plate boundaries |
+| `js/` | the engine: streaming, drawing, sky, controls, markers, interface, `weave.js` for streams, `phys.js` for solid houses, `osm.js` and `indoor.js` for roofs and interiors |
+| `css/`, `fonts/`, `data/` | the look, the two typefaces, the icons, the star catalogue, the plate boundaries |
 | `SOURCES.md` | every source with its licence, country by country where it matters |
-| `licences/` | licence texts of the code, font, icons and data inside this folder |
+| `licences/` | licence texts of the code, fonts, icons and data inside this folder |
 | `dev.html` | runs a test build, see above |
