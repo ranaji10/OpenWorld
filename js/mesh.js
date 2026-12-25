@@ -45,7 +45,7 @@
         }
         let bm = null; if (tb) { bm = await createImageBitmap(tb, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (m.half && bm.width > 256) { const small = await createImageBitmap(bm, { resizeWidth: bm.width >> 1, resizeHeight: bm.height >> 1, resizeQuality: 'medium' }); bm.close(); bm = small; } }
         if (ac.signal.aborted) { if (bm) bm.close(); throw new Error('dropped'); }
-        self.postMessage({ id: m.id, ok: true, pos, uv, bm, ball: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2] }, [pos.buffer, uv.buffer, ...(bm ? [bm] : [])]);
+        self.postMessage({ id: m.id, ok: true, pos, uv, bm, ball: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2], box: [x0, z0, x1, z1] }, [pos.buffer, uv.buffer, ...(bm ? [bm] : [])]);
       } catch (err) { self.postMessage({ id: m.id, ok: false, error: String((err && err.message) || err) }); }
       jobs.delete(m.id);
     };
@@ -60,7 +60,7 @@
     const nodes = new Map(), pages = new Map(), jobs = new Map(), arrived = [], shown = new Set(), src = URL.createObjectURL(new Blob(['(' + OW.meshWorker.toString() + ')()'], { type: 'text/javascript' }));
     const workers = [0, 1].map(() => { const w = new Worker(src); w.onmessage = e => { const j = jobs.get(e.data.id); if (!j) { if (e.data.bm) e.data.bm.close(); return; } jobs.delete(e.data.id); j.n.job = 0; if (e.data.ok) arrived.push([j.n, e.data]); else { j.n.state = 0; if (e.data.error !== 'dropped' && !/abort/i.test(e.data.error)) { j.n.fails = (j.n.fails || 0) + 1; j.n.retry = performance.now() + 4000 * j.n.fails; } } }; return w; });
     let info = null, tick = 0, clock = 9, nextJob = 1, loaded = 0, bytes = 0, dead = false, failed = '';
-    const MAX = small ? 70 : 170, FINE = 800; // pieces kept at once; a piece smaller than this (metres across its ball) stands in for the drawn houses too
+    const MAX = small ? 70 : 170, FINE = 800; let fine = []; // pieces kept at once; a piece whose ball is smaller than this stands in for the drawn houses and trees too
     /* the list of pieces comes in pages of 64, each fetched once when the walk first needs it */
     const page = p => { let q = pages.get(p); if (!q) { q = OW.net.json(`${def.url}/nodepages/${p}`, { signal: on.signal, keep: 259200, parallel: 6 }).then(j => { for (const r of j.nodes) { const c = r.obb.center, lat = info.deg ? c[1] : mlat(c[1]), k = info.deg ? 111195 : Math.cos(lat * G.D2R) * (G.R / A), h = r.obb.halfSize, m = r.mesh, geo = m && m.geometry, mat = m && m.material; nodes.set(r.index, { i: r.index, kids: r.children || [], th: info.sq ? Math.sqrt(((r.lodThreshold || 0) * 4) / Math.PI) : r.lodThreshold || 0, c, lat, lon: info.deg ? c[0] : (c[0] / A) * G.R2D, r: info.deg ? Math.hypot(h[0] * k * Math.cos(lat * G.D2R), h[1] * k, h[2]) : k * Math.hypot(h[0], h[1], h[2]), res: geo ? geo.resource : null, gdef: geo ? geo.definition || 0 : 0, tex: mat && mat.resource !== undefined ? mat.resource : null, state: 0, used: 0, mesh: null }); } q.done = true; }, e => { pages.delete(p); if (!on.signal.aborted) console.info('[mesh] a page of pieces did not arrive:', e.message || e); }); pages.set(p, q); } return q; };
     const kids = n => { let all = true; for (const i of n.kids) if (!nodes.has(i)) { all = false; page(Math.floor(i / info.per)); } return all; };
@@ -77,8 +77,8 @@
     };
     const build = (n, d) => { // a piece has arrived: hand it to the graphics card
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(d.pos, 3)); g.setAttribute('uv', new T.BufferAttribute(d.uv, 2)); g.boundingSphere = new T.Sphere(new T.Vector3(d.ball[0], d.ball[1], d.ball[2]), d.ball[3]);
-      const m = OW.gfx.photo(n.r < FINE), t = new T.Texture(d.bm); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = small ? 1 : 4; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.needsUpdate = true; t.onUpdate = () => { if (d.bm && d.bm.close) d.bm.close(); t.onUpdate = null; }; m.uniforms.uMap.value = t;
-      n.bytes = d.pos.byteLength + d.uv.byteLength + (d.bm ? d.bm.width * d.bm.height * 5.4 : 0); bytes += n.bytes; loaded++;
+      const m = OW.gfx.photo(), t = new T.Texture(d.bm); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = small ? 1 : 4; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.needsUpdate = true; t.onUpdate = () => { if (d.bm && d.bm.close) d.bm.close(); t.onUpdate = null; }; m.uniforms.uMap.value = t;
+      n.box = d.box; n.bytes = d.pos.byteLength + d.uv.byteLength + (d.bm ? d.bm.width * d.bm.height * 5.4 : 0); bytes += n.bytes; loaded++;
       n.mesh = new T.Mesh(g, m); n.mesh.renderOrder = -3; n.mesh.visible = false; OW.view.scene.add(n.mesh); OW.place(n.mesh, n.lat, n.lon, 0); n.state = 2; // drawn before the land and the drawn houses, so they can make way for it
     };
     const forget = n => { if (n.mesh) { OW.unplace(n.mesh); OW.view.scene.remove(n.mesh); n.mesh.geometry.dispose(); const t = n.mesh.material.uniforms.uMap.value; if (t) t.dispose(); n.mesh.material.dispose(); n.mesh = null; bytes -= n.bytes; loaded--; } shown.delete(n); n.state = 0; };
@@ -105,25 +105,29 @@
         f = (innerHeight * OW.view.ratio) / (2 * Math.tan((cam.fov * G.D2R) / 2)); q = (small ? 1.9 : 1.35) / Math.max(0.55, OW.world.quality) * (cam.flight && cam.flight.t < 0.7 ? 1.8 : 1); // coarser on a weak card, and while rushing past
         const c3 = OW.view.camera; pm.multiplyMatrices(c3.projectionMatrix, c3.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); walk(root, show);
       }
-      const now = new Set(show); for (const n of shown) if (!now.has(n) && n.mesh) n.mesh.visible = false; for (const n of show) { n.mesh.visible = true; n.used = tick; } shown.clear(); for (const n of show) shown.add(n);
+      const now = new Set(show); for (const n of shown) if (!now.has(n) && n.mesh) n.mesh.visible = false; for (const n of show) { n.mesh.visible = true; n.used = tick; } shown.clear(); fine = []; for (const n of show) { shown.add(n); if (n.r < FINE) fine.push(n); }
       asks.sort((a, b) => a[0] - b[0]); let busy = jobs.size; for (const [, n] of asks) { if (busy >= (small ? 4 : 8)) break; if (want(n)) busy++; }
       for (const [id, j] of jobs) if (j.n.wanted < tick - 8) { j.n.w.postMessage({ type: 'drop', id }); } // nobody is waiting for it any more
       if (loaded > MAX && tick % 8 === 0) { const old = [...nodes.values()].filter(n => n.state === 2 && n.used < tick - 40 && !shown.has(n)).sort((a, b) => a.used - b.used); for (const n of old) { if (loaded <= MAX * 0.85) break; forget(n); } }
       this.n = show.length; this.waiting = asks.length + jobs.size; this.loaded = loaded; this.mb = bytes / 1048576;
     };
-    this.hide = () => { for (const n of shown) if (n.mesh) n.mesh.visible = false; shown.clear(); };
+    /* does a fine piece of the model stand over this spot right now? */
+    this.covers = (lat, lon) => { for (const n of fine) { const e = (lon - n.lon) * 111195 * Math.cos(n.lat * G.D2R), z = (n.lat - lat) * 111195, b = n.box; if (e >= b[0] && e <= b[2] && z >= b[1] && z <= b[3]) return true; } return false; };
     this.off = () => { dead = true; for (const n of nodes.values()) if (n.mesh) forget(n); for (const w of workers) w.terminate(); URL.revokeObjectURL(src); for (const [, d] of arrived) if (d.bm) d.bm.close(); };
     this.ready = start().catch(e => { failed = String(e.message || e); dead = true; throw e; });
     Object.defineProperty(this, 'failed', { get: () => failed });
   }
 
-  /* While a model stands, the drawn houses and trees are not drawn where a fine piece of it is in the picture, and the land
-     is not drawn where any piece is. Land that lies outside the model altogether is drawn as ever, so a hill between you
-     and the city still hides it. */
-  const W = OW.world, KEEP = 7680;
-  const yield_ = (m, on) => { if (!m) return; m.stencilWrite = on; m.stencilFunc = on ? 517 : 519; m.stencilRef = 2; m.stencilFuncMask = 2; m.stencilWriteMask = 0; m.stencilFail = m.stencilZFail = m.stencilZPass = KEEP; };
-  const treeMat = () => { for (const c of W.cities.values()) if (c.trees && c.trees.length) return c.trees[0].near.material; return null; };
+  /* While a model stands, the land is not drawn where a piece of it is in the picture (each piece marks its place, see
+     js/gfx.js), and the drawn houses and trees of a block are left out wherever fine pieces of the model stand over it.
+     Land that lies outside the model altogether is drawn as ever, so a hill between you and the city still hides it.
+     The houses stay solid all the same: what stops you is their outline, and that is the same house. */
+  const W = OW.world;
   const land = box => { const indoors = OW.indoor && OW.indoor.on; for (const t of W.tiles.values()) { if (!t.mesh) continue; let out = false; if (box && !indoors) { const dLon = 180 / 2 ** t.z, dLat = (t.S / 2 / 111195) * 1.05; out = t.lon - dLon > box[2] || t.lon + dLon < box[0] || t.lat - dLat > box[3] || t.lat + dLat < box[1]; } t.mesh.material.stencilFunc = out ? 519 : 517; } };
+  const CORNERS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+  const under = (c, x, z, city) => { const r = c.S * 0.085; for (const [i, j] of CORNERS) { const p = G.offset(c.lat, c.lon, x + i * r, -(z + j * r)); if (!city.covers(p[0], p[1])) return false; } return true; }; // the middle of a sixteenth of a block and four spots round it
+  const judge = city => { for (const c of W.cities.values()) { if (!c.ready) continue; if (c.cells) for (const q of c.cells) q.gone = !!city && under(c, q.mid.x, q.mid.z, city); for (const t of c.trees || []) t.gone = !!city && under(c, t.c.x, t.c.z, city); } };
+  const clear = () => { for (const c of W.cities.values()) { if (c.cells) for (const q of c.cells) if (q.gone) q.m.visible = false; for (const t of c.trees || []) if (t.gone) t.near.visible = t.far.visible = false; } }; // every picture: the world decides afresh what it shows a few times a second
 
   OW.layer({
     id: 'mesh', group: 'ground', name: 'The city in 3D, as photographed', quiet: true,
@@ -131,18 +135,17 @@
     source: ['Cities that have opened their 3D models', 'https://github.com/ranaji10/OpenWorld/blob/main/SOURCES.md'], licence: 'open, credited for each city',
     go: [{ name: 'Vítězné náměstí, Prague', lat: 50.0972, lon: 14.3925, agl: 260, heading: 40, pitch: -32 }, { name: 'Prague Castle', lat: 50.0868, lon: 14.4062, agl: 330, heading: 330, pitch: -30 }, { name: 'Old Town Square, Prague', lat: 50.0853, lon: 14.4228, agl: 220, heading: 30, pitch: -35 }],
     start(on) {
-      let city = null, def = null, trees = null, t = 0, state = '';
+      let city = null, def = null, t = 0, state = '';
       const say = (s, tone) => { if (s !== state) { state = s; on.say(s, tone); } };
       const leave = () => { if (city) { city.off(); city = null; } def = null; on.by(null); };
-      on.off(() => { leave(); yield_(W.matCity, false); yield_(trees, false); land(null); });
+      on.off(() => { leave(); judge(null); land(null); });
       on.frame(dt => {
         t += dt; const near = CITIES.find(c => cam.lon > c.box[0] - 0.4 && cam.lon < c.box[2] + 0.4 && cam.lat > c.box[1] - 0.3 && cam.lat < c.box[3] + 0.3) || null;
         if (near !== def) { leave(); def = near; if (def) { city = new City(def, on); city.ready.catch(() => {}); on.by(def.by[0], def.by[1]); } }
-        if (!city) { if (t > 1) { t = 0; yield_(W.matCity, false); yield_(trees, false); land(null); say('No city has opened such a model here yet. Prague has', 'none'); } return; }
+        if (!city) { if (t > 1) { t = 0; judge(null); land(null); say('No city has opened such a model here yet. Prague has', 'none'); } return; }
         const photo = L.running.has('aerial'), other = [...L.running.values()].some(o => o.draped && o.def.id !== 'aerial'), live = photo && !other && cam.agl < 90000;
-        city.frame(dt, live);
-        if (t < 0.5) return; t = 0; if (!trees) trees = treeMat();
-        const up = live && city.n > 0; yield_(W.matCity, up); yield_(trees, up); land(up ? def.box : null);
+        city.frame(dt, live); clear();
+        if (t < 0.25) return; t = 0; const up = live && city.n > 0; judge(up ? city : null); clear(); land(up ? def.box : null);
         if (city.failed) say('The model did not answer: ' + city.failed, 'warn'); else if (!photo) say('Shown together with the aerial photo. Switch that on, or press Photo', 'none'); else if (other) say('Stepped aside for the map that is laid on the ground', 'none'); else if (!live) say('Come closer to the ground to see it', 'none');
         else say(city.n ? `${def.name} as photographed in ${def.year}: ${city.n} pieces in the picture${city.waiting ? ', more on their way' : ''}` : 'Loading', city.n ? '' : 'load');
       });

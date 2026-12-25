@@ -195,8 +195,8 @@ void main() {
   const STENCIL = { keepOut: { stencilWrite: true, stencilFunc: 517, stencilRef: 1, stencilFuncMask: 1, stencilWriteMask: 0, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7680 }, mark: { stencilWrite: true, stencilFunc: 519, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 } };
   /* ---------------------------------------------------------------- a city as a plane photographed it, in 3D (js/mesh.js)
      One photographed surface, cut into pieces. Like the aerial photo on the ground it brings the light of its own day, so it is
-     lit evenly and only dimmed by the hour. Each piece marks the picture where it stands (the stencil): the land is not drawn
-     there, and neither are the drawn houses and trees where a fine piece stands (bit 2). */
+     lit evenly and only dimmed by the hour. Each piece marks the picture where it stands (the stencil), and the land is not
+     drawn there. Only the outer side of the surface is drawn: step into a hedge or a parked car and you see out of it. */
   const photoVS = AIRV + /* glsl */ `
 varying vec3 vP, vUp; varying vec2 vUv;
 void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vUv = uv; vUp = normalize(p.xyz - uEarth); air(vP); gl_Position = projectionMatrix * viewMatrix * p; }`;
@@ -207,7 +207,7 @@ void main() {
   vec3 c = alb * once(litBy(up, up, 1.)) + lamp(alb * uGlow * mix(.25 + .5 * uCloud, 1., vNit));
   gl_FragColor = vec4(tone(veil(c)), 1.);
 }`;
-  const photo = fine => material({ side: T.DoubleSide, vs: photoVS, fs: photoFS, also: ['uGlow'], uniforms: { uMap: { value: null } }, stencilWrite: true, stencilFunc: 519, stencilRef: fine ? 3 : 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 });
+  const photo = () => material({ side: T.FrontSide, vs: photoVS, fs: photoFS, also: ['uGlow'], uniforms: { uMap: { value: null } }, stencilWrite: true, stencilFunc: 519, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 });
   const ground = () => material({ side: T.DoubleSide, ...STENCIL.keepOut, vs: groundVS, fs: groundFS, also: ['uGlow', 'uCity', 'uRoad', 'uContour', 'uTop'], uniforms: { uMap: { value: null }, uMask: { value: null }, uGrain: { value: 16 }, uTiny: { value: 1 }, uPhoto: { value: 0 } } });
 
   /* ---------------------------------------------------------------- buildings */
