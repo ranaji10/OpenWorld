@@ -85,11 +85,11 @@
 
     /* Walk down from the top. A piece that looks too large on the screen is exchanged for its children. Gives back whether
        this part of the model can be shown as it should be, and puts what to draw into out. */
-    let f = 1, q = 1, asks = [];
+    let f = 1, q = 1, asks = [], thin = 0; const AIM = small ? 50 : 120; // thin: how much coarser the far pieces are taken, so that a view to the horizon holds no more pieces than a view from the air
     const walk = (n, out) => {
       n.used = tick; OW.frame.toWorld(n.lat, n.lon, n.c[2], P); const c = OW.view.camera.position, d = Math.hypot(P[0] - c.x, P[1] - c.y, P[2] - c.z); ball.center.set(P[0], P[1], P[2]); ball.radius = n.r;
       const vis = d < n.r * 1.2 || frustum.intersectsSphere(ball); n.vis = vis; const size = d < n.r ? 1e9 : (2 * n.r * f) / d; // what is behind your back is kept coarser: it costs little, and a turn of the head finds something there
-      if (n.kids.length && size > n.th * q * (vis ? 1 : 3.2)) {
+      if (n.kids.length && size > n.th * q * (vis ? 1 : 3.2) * (d > 250 ? 1 + thin * Math.min(1, (d - 250) / 1200) : 1)) {
         if (kids(n)) { const mine = []; let all = true; for (const i of n.kids) if (!walk(nodes.get(i), mine)) all = false; if (all || n.state !== 2) { for (const k of mine) out.push(k); return all; } out.push(n); return true; } // not all the finer ones are here yet: this one stays for all of them
         if (n.state === 2) { out.push(n); return true; } return n.res === null; // its children are not known yet
       }
@@ -98,15 +98,16 @@
     };
     this.frame = (dt, live) => {
       if (dead || !info) return;
-      for (let k = 0; k < (dt > 0.03 ? 1 : 2) && arrived.length; k++) { const [n, d] = arrived.shift(); if (n.state === 1 && !dead) build(n, d); else if (d.bm) d.bm.close(); }
+      for (let cost = 0; cost < (dt > 0.03 ? 1 : 3) && arrived.length; ) { const [n, d] = arrived.shift(); cost += d.bm && d.bm.width * d.bm.height > 300000 ? 3 : 1; if (n.state === 1 && !dead) build(n, d); else if (d.bm) d.bm.close(); } // a large photo alone, small ones three a picture
       clock += dt; if (clock < 0.12) return; clock = 0; tick++;
       const root = nodes.get(0); if (!root) return; const show = []; asks = [];
       if (live) {
         f = (innerHeight * OW.view.ratio) / (2 * Math.tan((cam.fov * G.D2R) / 2)); q = (small ? 1.9 : 1.5) * (0.85 / Math.max(0.55, OW.world.quality)) * (cam.flight && cam.flight.t < 0.7 ? 1.8 : 1); // coarser on a weak card, and while rushing past
         const c3 = OW.view.camera; pm.multiplyMatrices(c3.projectionMatrix, c3.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); walk(root, show);
       }
+      if (live) thin = show.length > AIM ? Math.min(5, thin + 0.2) : show.length < AIM * 0.7 ? Math.max(0, thin - 0.05) : thin;
       const now = new Set(show); for (const n of shown) if (!now.has(n) && n.mesh) n.mesh.visible = false; for (const n of show) { n.mesh.visible = true; n.used = tick; } shown.clear(); fine = []; for (const n of show) { shown.add(n); if (n.r < FINE || !n.vis) fine.push(n); }
-      asks.sort((a, b) => a[0] - b[0]); let busy = jobs.size; for (const [, n] of asks) { if (busy >= (small ? 4 : 8)) break; if (want(n)) busy++; }
+      asks.sort((a, b) => a[0] - b[0]); let busy = jobs.size; for (const [, n] of asks) { if (busy >= (small ? 5 : 12)) break; if (want(n)) busy++; }
       for (const [id, j] of jobs) if (j.n.wanted < tick - 8) { j.n.w.postMessage({ type: 'drop', id }); } // nobody is waiting for it any more
       if (loaded > MAX && tick % 4 === 0) { const old = [], grace = loaded > MAX * 1.4 ? 2 : 14; for (const n of nodes.values()) if (n.state === 2 && n.used < tick - grace && !shown.has(n)) old.push(n); old.sort((a, b) => a.used - b.used); for (const n of old) { if (loaded <= MAX * 0.85) break; forget(n); } } // what has not been needed for a moment goes first; when far over, at once
       this.n = show.length; this.waiting = asks.length + jobs.size; this.loaded = loaded; this.mb = bytes / 1048576;
