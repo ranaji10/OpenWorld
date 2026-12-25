@@ -34,7 +34,7 @@
     })();
     e.p.then(() => { e.busy = false; if (!keep) mem.delete(k); }, () => mem.delete(k)); mem.set(k, e); return e.p;
   }
-  setTimeout(() => store('readwrite', s => { const c = s.openCursor(); c.onsuccess = () => { const q = c.result; if (q) { if (Date.now() - q.value.t > 9 * 86400000) q.delete(); q.continue(); } }; return c; }), 8000);
+  setTimeout(() => store('readwrite', s => { const c = s.openCursor(); c.onsuccess = () => { const q = c.result; if (q) { if (Date.now() - q.value.t > 9 * 86400000 && !String(q.key).startsWith('note:mine:')) q.delete(); /* what a visitor put here to keep (a model file) stays */ q.continue(); } }; return c; }), 8000);
   /* a notebook that survives reloads, for answers that are not tied to one address: recall gives null if nothing fresh enough is written there */
   const notes = new Map();
   async function recall(key, keep) { const m = notes.get(key); if (m && Date.now() - m.t < keep * 1000) return m.v; const old = await store('readonly', s => s.get('note:' + key)); if (old && Date.now() - old.t < keep * 1000) { notes.set(key, old); return old.v; } return null; }

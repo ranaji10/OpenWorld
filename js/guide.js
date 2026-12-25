@@ -33,7 +33,7 @@
     { id: 'avatar', name: 'An avatar that lives at an address', line: 'Made from the copy of your own data that services must hand you. It keeps your hours.', plus: true, soon: true },
     { id: 'house', name: 'Try a house before you build it', line: 'Versions of one design on its real plot, to walk through and compare.', plus: true, soon: true },
   ];
-  const tag = t => (t.soon ? 'Soon' + (t.plus ? ', with Plus' : '') : t.plus === true ? 'Plus' : 'Free');
+  const tag = t => (t.soon ? 'Soon' + (t.plus === true ? ', with Plus' : '') : t.plus === true ? 'Plus' : 'Free');
 
   /* ---- shown before? ---- */
   const KEY = 'openworld.guided.', local = () => { try { return !!localStorage.getItem(KEY + me.user.uid); } catch (e) { return false; } }, mark = () => { if (local()) return; try { localStorage.setItem(KEY + me.user.uid, '1'); } catch (e) { /* then the account alone remembers */ } me.self.set({ guided: Date.now() }).catch(() => {}); };
