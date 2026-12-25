@@ -1,0 +1,9 @@
+Plate boundaries (data/plates.js)
+
+Source: Peter Bird, "An updated digital model of plate boundaries", Geochemistry Geophysics Geosystems, 4(3), 1027,
+doi:10.1029/2001GC000252, 2003. Converted to GeoJSON by Hugo Ahlenius, Nordpil: https://github.com/fraxen/tectonicplates
+
+This collection of data is made available under the Open Data Commons Attribution License:
+http://opendatacommons.org/licenses/by/1.0/
+
+Changes made here: coordinates rounded to two decimals and packed into one JavaScript file.

@@ -2,7 +2,7 @@
 
 Everything the world shows, where it comes from and on what terms. The same list opens in the world itself, under *All sources and licences*.
 
-A star marks the seven layers whose terms allow personal use but not a paid product. Setting `commercial: true` in `index.html` hides them.
+A star marks the eight layers whose terms allow personal use but not a paid product. Setting `commercial: true` in `index.html` hides them.
 
 Licence terms change. Look at the source's own page before you publish something that depends on it.
 
@@ -19,6 +19,13 @@ Licence terms change. Look at the source's own page before you publish something
 | Place search and names | [Photon](https://photon.komoot.io/) by komoot, from OpenStreetMap | free, fair use |
 | Stars | [d3-celestial](https://github.com/ofrohn/d3-celestial) | BSD 3-Clause |
 
+
+## Streams woven in
+
+| Layer | Source | Terms |
+|---|---|---|
+| AIgorithmic Butterfly Effect \* | [AIgorithmic Butterfly Effect](https://ranaji10.github.io/aigorithmic-butterfly-effect/) | Wingbeats CC0; the lines and colours of 2021 CC BY-NC-SA 4.0 |
+
 ## Moving right now
 
 | Layer | Source | Terms |
@@ -29,7 +36,7 @@ Licence terms change. Look at the source's own page before you publish something
 | Navigation satellites | [CelesTrak](https://celestrak.org) | Free to use |
 | Starlink swarm | [CelesTrak](https://celestrak.org) | Free to use |
 | Ships in the Baltic | [Fintraffic Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) | CC BY 4.0 |
-| Weather balloons in flight | [SondeHub](https://sondehub.org) | CC BY-SA 2.0. Works only from a website |
+| Weather balloons in flight | [SondeHub](https://sondehub.org) | CC BY-SA 2.0 |
 | Shared bikes | [CityBikes](https://citybik.es) | Free with credit |
 | Wikipedia being edited | [Wikimedia EventStreams](https://stream.wikimedia.org) | CC BY-SA 4.0 |
 | Radio whispers \* | [WSPR.live](https://wspr.live) | Free for own use |
@@ -46,7 +53,7 @@ Licence terms change. Look at the source's own page before you publish something
 | Who is this street named after? | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL, with Wikidata (CC0) |
 | Films shot here | [Wikidata](https://www.wikidata.org) | CC0 |
 | Street photos by volunteers | [Panoramax](https://panoramax.fr) | CC BY-SA 4.0 |
-| Live cameras | [TfL, Fintraffic, LTA, USGS](https://tfl.gov.uk/info-for/open-data-users/) | Open government licences |
+| Live cameras | TfL, Fintraffic, LTA, Transport Department HK, WSDOT, Queensland, USGS, OpenStreetMap, listed below | Open government licences, ODbL |
 | Birdsong and wild sounds | [iNaturalist](https://www.inaturalist.org) | Open licences, credited on each |
 | Notes from mappers | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
 | World Heritage sites | [Wikidata](https://www.wikidata.org) | CC0 |
@@ -77,7 +84,8 @@ Licence terms change. Look at the source's own page before you publish something
 | Fossils beneath you | [Paleobiology Database](https://paleobiodb.org) | CC BY 4.0 |
 | Dinosaurs of the world | [Paleobiology Database](https://paleobiodb.org) | CC BY 4.0 |
 | Craters from space rocks | [Wikidata](https://www.wikidata.org) | CC0 |
-| River levels | [PEGELONLINE](https://www.pegelonline.wsv.de) | DL-DE Zero 2.0 |
+| River levels | National water agencies, GloFAS, listed below | Open, credited for each country |
+| Edges of the continental plates | [Peter Bird, Hugo Ahlenius (Nordpil)](https://github.com/fraxen/tectonicplates) | ODC Attribution 1.0 |
 | The rock below | [Macrostrat](https://macrostrat.org) | CC BY 4.0 |
 | How green the Earth is | [NASA GIBS](https://earthdata.nasa.gov/gibs) | Public domain |
 | Snow on the ground | [NASA GIBS](https://earthdata.nasa.gov/gibs) | Public domain |
@@ -90,6 +98,16 @@ Licence terms change. Look at the source's own page before you publish something
 | Height of the forests | [NASA GIBS](https://earthdata.nasa.gov/gibs) | Public domain |
 | Where people live | [NASA GIBS](https://earthdata.nasa.gov/gibs) | Public domain |
 | The sea floor | [GEBCO](https://www.gebco.net) | Public domain |
+
+## Through time
+
+| Layer | Source | Terms |
+|---|---|---|
+| Time machine | National and city archives, Wikimedia Commons, listed below | Open, credited for each place |
+| How old is each house? | [IPR Praha, ČÚZK, OpenStreetMap](https://www.openstreetmap.org/copyright) | CC BY 4.0 and ODbL |
+| Rings of growth | [DLR World Settlement Footprint, IPR Praha](https://geoservice.dlr.de/web/datasets/wsf_evo) | CC BY 4.0 |
+| Where the water has been | [EC JRC and Google, NASA, IPR Praha](https://global-surface-water.appspot.com) | Free with credit |
+| Roads of the ancestors | [OpenStreetMap, IPR Praha](https://www.openstreetmap.org/copyright) | ODbL and CC BY 4.0 |
 
 ## City up close
 
@@ -104,34 +122,22 @@ Licence terms change. Look at the source's own page before you publish something
 | Defibrillators | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
 | Street bookcases | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
 | Electric car chargers | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
+| Architecture worth a detour | [Wikidata, IPR Praha](https://www.wikidata.org) | CC0 and CC BY 4.0 |
+| Viewpoints | [OpenStreetMap, IPR Praha](https://www.openstreetmap.org/copyright) | ODbL and CC BY 4.0 |
+| Springs, fountains and drinking water | [OpenStreetMap, IPR Praha](https://www.openstreetmap.org/copyright) | ODbL and CC BY 4.0 |
 | Every mapped tree | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
+| Prague’s tree register | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
 | Street lamps | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
 | Power grid | [Open Infrastructure Map](https://openinframap.org) | ODbL (OpenStreetMap) |
 | Pipelines and data cables | [Open Infrastructure Map](https://openinframap.org) | ODbL (OpenStreetMap) |
-| Property boundaries | [ČÚZK](https://geoportal.cuzk.gov.cz) | CC BY 4.0 |
+| Property boundaries | National land registries, listed below | Open, credited for each country |
 | Contour lines | [Mapterhorn](https://mapterhorn.com/attribution) | Open terrain data |
-
-## Prague through time
-
-| Layer | Source | Terms |
-|---|---|---|
-| Time machine | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| How old is each house? | [IPR Praha, ČÚZK](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| Rings of growth | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| Architecture worth a detour | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| Protected views | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| Springs, fountains and drinking water | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| The city’s tree register | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| Where the river came in | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| Roads of the ancestors | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| Infrared aerial photo | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
-| The land without houses | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
 
 ## The ground as another map
 
 | Layer | Source | Terms |
 |---|---|---|
-| Aerial photo of Czechia | [ČÚZK](https://geoportal.cuzk.gov.cz) | CC BY 4.0 |
+| Aerial photo of this country | National mapping agencies, listed below | Open, credited for each country |
 | Newest aerial photo of Prague | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
 | Satellite view of the world | [EOX, Copernicus Sentinel](https://s2maps.eu) | CC BY 4.0 |
 | Yesterday from space | [NASA GIBS](https://earthdata.nasa.gov/gibs) | Public domain |
@@ -140,11 +146,110 @@ Licence terms change. Look at the source's own page before you publish something
 | Marked hiking trails | [Waymarked Trails](https://hiking.waymarkedtrails.org) | CC BY-SA 3.0 |
 | Marked cycling routes | [Waymarked Trails](https://cycling.waymarkedtrails.org) | CC BY-SA 3.0 |
 | Cyclist’s map | [CyclOSM](https://www.cyclosm.org) | CC BY-SA 2.0 |
-| Railways in detail | [OpenRailwayMap](https://www.openrailwaymap.org) | CC BY-SA 2.0. Works only from a website |
+| Railways in detail | [OpenRailwayMap](https://www.openrailwaymap.org) | CC BY-SA 2.0 |
 | Ski slopes | [OpenSnowMap](https://www.opensnowmap.org) | CC BY-SA |
 | Sea marks | [OpenSeaMap](https://www.openseamap.org) | CC BY-SA 2.0 |
 | The Roman Empire | [DARE, University of Gothenburg](https://imperium.ahlfeldt.se) | CC BY 4.0 |
+| Infrared eyes | [NASA and USGS Landsat, IPR Praha](https://earthdata.nasa.gov/gibs) | Public domain, and CC BY 4.0 for Prague |
+| The land without houses | [Mapterhorn, IPR Praha](https://mapterhorn.com/attribution) | Open terrain data, and CC BY 4.0 for Prague |
 | Borders through history | [OpenHistoricalMap](https://www.openhistoricalmap.org) | CC0 |
+
+## Sources that change with the place
+
+Some layers use the best open source of whichever country or city you are in. The world credits the one in use at the bottom of the screen. Where no source is listed, the layer says so and falls back to a worldwide one.
+
+### Aerial photo of this country
+
+| Where | Source | Terms |
+|---|---|---|
+| Czechia | [ČÚZK](https://geoportal.cuzk.gov.cz) | CC BY 4.0 |
+| Switzerland, Liechtenstein | [swisstopo](https://www.swisstopo.admin.ch), SWISSIMAGE | Free geodata, credit required |
+| France | [IGN](https://geoservices.ign.fr), BD ORTHO | Licence Ouverte 2.0 |
+| Spain | [IGN España, PNOA](https://pnoa.ign.es) | CC BY 4.0 |
+| Netherlands | [Beeldmateriaal Nederland via PDOK](https://www.pdok.nl) | CC BY 4.0 |
+| Austria | [basemap.at](https://basemap.at) | CC BY 4.0 |
+| Poland | [GUGiK](https://www.geoportal.gov.pl) | Open data, credit required |
+| Estonia | [Maa-amet](https://geoportaal.maaamet.ee) | Open data licence of the Estonian Land Board, credit required |
+| Belgium: Flanders | [Digitaal Vlaanderen](https://www.vlaanderen.be/digitaal-vlaanderen) | Free open data licence of Flanders, credit required |
+| Belgium: Wallonia | [Service public de Wallonie](https://geoportail.wallonie.be) | Open data, credit required |
+| Germany: North Rhine-Westphalia | [Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw) | DL-DE Zero 2.0 |
+| Germany: Bavaria, Berlin, Brandenburg, Saxony, Hesse, Baden-Württemberg, Lower Saxony, Thuringia | The survey office of each state | Open data of each state (DL-DE or CC BY), credit required |
+| United States | [USGS](https://www.usgs.gov/programs/national-geospatial-program/national-map), NAIP | Public domain |
+| Japan | [GSI](https://maps.gsi.go.jp/development/ichiran.html), seamless photo | GSI terms: free with credit |
+| Taiwan | [NLSC](https://maps.nlsc.gov.tw) | Open Government Data License, credit required |
+| Hong Kong | [Lands Department](https://portal.csdi.gov.hk) | Free with credit |
+| Australia: New South Wales | [Spatial Services](https://www.spatial.nsw.gov.au) | CC BY 4.0 |
+| Australia: Queensland | [State of Queensland](https://www.qld.gov.au/environment/land/title/mapping) | CC BY 4.0 |
+| Everywhere else | [Sentinel-2 cloudless by EOX](https://s2maps.eu), Copernicus Sentinel data 2016 | CC BY 4.0 |
+
+### Time machine: old maps and photographs
+
+| Where | What | Source | Terms |
+|---|---|---|---|
+| Prague | Ten city plans, 1791 to 1944 | [IPR Praha](https://geoportalpraha.cz/en) | CC BY 4.0 |
+| Vienna | Aerial photos of 1938 and 1956 | [Stadt Wien](https://data.wien.gv.at) | CC BY 4.0 |
+| Switzerland | The national map of every year, 1844 to 2018 | [swisstopo](https://www.swisstopo.admin.ch/en/timetravel) | Free geodata, credit required |
+| North Rhine-Westphalia | Prussian surveys of 1836 to 1850 and 1891 to 1912, map sheets of 1936 to 1945 | [Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw) | DL-DE Zero 2.0 |
+| France | Cassini’s map (1750s to 1780s), staff map (1820 to 1866), aerial photos of 1950 to 1965 | [IGN](https://geoservices.ign.fr) and BnF | Licence Ouverte 2.0 |
+| Japan | Aerial photos from 1945 to 1990 | [GSI](https://maps.gsi.go.jp/development/ichiran.html) | GSI terms: free with credit |
+| Everywhere else | Old maps that volunteers have pinned to the ground | [Wikimaps Warper](https://warper.wmflabs.org), maps from Wikimedia Commons | Each map has its own free licence or is in the public domain |
+
+House dates come from [IPR Praha](https://geoportalpraha.cz/en) in Prague (CC BY 4.0), from the RÚIAN register of [ČÚZK](https://geoportal.cuzk.gov.cz) in the rest of Czechia (CC BY 4.0), and everywhere else from the `start_date` that volunteers wrote into [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
+
+### Property boundaries
+
+| Where | Source | Terms |
+|---|---|---|
+| Czechia | [ČÚZK](https://geoportal.cuzk.gov.cz) | CC BY 4.0 |
+| Netherlands | [Kadaster via PDOK](https://www.pdok.nl) | Open data, credit required |
+| France | [IGN](https://geoservices.ign.fr), Parcellaire Express | Licence Ouverte 2.0 |
+| Spain | [Dirección General del Catastro](https://www.sedecatastro.gob.es) | Free with credit |
+| Poland | [GUGiK](https://www.geoportal.gov.pl) | Open data, credit required |
+| Germany: North Rhine-Westphalia | [Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw) | DL-DE Zero 2.0 |
+
+### River levels
+
+| Where | Source | Terms |
+|---|---|---|
+| Germany | [PEGELONLINE](https://www.pegelonline.wsv.de) | DL-DE Zero 2.0 |
+| England | [Environment Agency](https://environment.data.gov.uk/flood-monitoring/doc/reference) | Open Government Licence |
+| France | [Hub’Eau](https://hubeau.eaufrance.fr/page/api-hydrometrie) | Licence Ouverte 2.0 |
+| Switzerland | Federal Office for the Environment, through [existenz.ch](https://api.existenz.ch) | Open government data, credit required |
+| United States | [USGS](https://waterdata.usgs.gov) | Public domain |
+| Canada | [Environment and Climate Change Canada](https://api.weather.gc.ca) | Open Government Licence, Canada |
+| Any river on Earth, by a click \* | [GloFAS](https://www.globalfloods.eu) through [Open-Meteo](https://open-meteo.com/en/docs/flood-api) | CC BY 4.0, free service for non-commercial use |
+
+### Live cameras
+
+| Where | Source | Terms |
+|---|---|---|
+| London | [Transport for London](https://tfl.gov.uk/info-for/open-data-users/) | TfL open data terms, credit required |
+| Finland | [Fintraffic Digitraffic](https://www.digitraffic.fi/en/) | CC BY 4.0 |
+| Singapore | [Land Transport Authority](https://data.gov.sg) | Singapore Open Data Licence |
+| Hong Kong | [Transport Department](https://data.gov.hk/en-data/dataset/hk-td-tis_2-traffic-snapshot-images) | Free with credit |
+| Washington State | [WSDOT](https://wsdot.wa.gov) | Public information, credit required |
+| Queensland | [QLDTraffic](https://qldtraffic.qld.gov.au) | CC BY 4.0 |
+| Volcanoes of the United States | [USGS](https://volcview.wr.usgs.gov) | Public domain |
+| Anywhere | Webcams that volunteers added to [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL; each camera belongs to its owner |
+
+### Other layers with a local and a worldwide source
+
+| Layer | In Prague | Everywhere else |
+|---|---|---|
+| Rings of growth | [IPR Praha](https://geoportalpraha.cz/en), CC BY 4.0 | [World Settlement Footprint Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) © DLR, CC BY 4.0 |
+| Where the water has been | The floods of 2013 and of a century, [IPR Praha](https://geoportalpraha.cz/en), CC BY 4.0 | [Global Surface Water](https://global-surface-water.appspot.com), EC JRC and Google, free with credit; flood maps of the last days from [NASA GIBS](https://earthdata.nasa.gov/gibs), public domain |
+| Roads of the ancestors | [IPR Praha](https://geoportalpraha.cz/en), CC BY 4.0 | [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL |
+| Architecture worth a detour | [IPR Praha](https://geoportalpraha.cz/en), CC BY 4.0 | [Wikidata](https://www.wikidata.org), CC0 |
+| Viewpoints; springs, fountains and drinking water | [IPR Praha](https://geoportalpraha.cz/en), CC BY 4.0 | [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL |
+| Infrared eyes | Aerial survey, [IPR Praha](https://geoportalpraha.cz/en), CC BY 4.0 | Landsat (WELD) through [NASA GIBS](https://earthdata.nasa.gov/gibs), public domain |
+| The land without houses | Laser survey, [IPR Praha](https://geoportalpraha.cz/en), CC BY 4.0 | Worked out in your browser from [Mapterhorn](https://mapterhorn.com/attribution) heights |
+
+### About the streams
+
+The AIgorithmic Butterfly Effect is read live from [its own site](https://ranaji10.github.io/aigorithmic-butterfly-effect/). Wingbeats are public domain (CC0). The lines of 2021 and the colours taken from its screenshots are CC BY-NC-SA 4.0, which is why the stream carries a star. Marks that were taken back there are skipped here.
+
+A stream you add yourself is read by your own browser and kept in your own browser. Nothing about it is sent anywhere else.
+
 
 ## Code, font and icons inside this folder
 
@@ -155,5 +260,6 @@ Licence terms change. Look at the source's own page before you publish something
 | [earcut](https://github.com/mapbox/earcut) | ISC |
 | [Maki](https://github.com/mapbox/maki) and [Temaki](https://github.com/rapideditor/temaki) icons | CC0 |
 | [Signika](https://github.com/googlefonts/Signika) font | SIL Open Font Licence 1.1 |
+| Plate boundaries in `data/plates.js`: Peter Bird (2003), converted by [Hugo Ahlenius, Nordpil](https://github.com/fraxen/tectonicplates) | Open Data Commons Attribution 1.0 |
 
 Their full texts are in `licences/`.
