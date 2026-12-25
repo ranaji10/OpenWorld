@@ -372,7 +372,7 @@ OW.workerMain = function () {
   }
   function urlFor(o, z, x, y) {
     const s = (2 * HALF) / 2 ** z, x0 = -HALF + x * s, y1 = HALF - y * s;
-    return o.url.replace('{z}', z).replace('{x}', x).replace('{y}', y).replace('{s}', o.subs ? o.subs[(x + y) % o.subs.length] : '').replace('{bbox}', [x0, y1 - s, x0 + s, y1].join(','));
+    return o.url.replace('{z}', z).replace('{x}', x).replace('{y}', y).replace('{-y}', 2 ** z - 1 - y).replace('{s}', o.subs ? o.subs[(x + y) % o.subs.length] : '').replace('{bbox}', [x0, y1 - s, x0 + s, y1].join(','));
   }
   const image = (o, z, x, y) => {
     const u = urlFor(o, z, x, y);
@@ -430,6 +430,21 @@ OW.workerMain = function () {
     ctx.globalAlpha = 1; ctx.setTransform(1, 0, 0, 1, 0, 0); return any;
   }
 
+  /* shaded relief straight from the height data, so it works anywhere on Earth: light from the north-west, flat land pale */
+  function drawRelief(ctx, C, o, z, x, y, D) {
+    const n = 256, s = 2 ** z, im = new ImageData(n, n), d = im.data, mpp = (2 * PI * R * Math.cos(latOf((y + 0.5) / s))) / s / n;
+    const st = Math.max(1, (n * 2 ** (z - D.z)) / D.n), q = 1 / (n * s), inv = (z < 10 ? 1 + (10 - z) * 0.9 : 1) / (2 * st * mpp); // seen from far away the land is exaggerated a little
+    for (let b = 0, i = 0; b < n; b++) {
+      const my = (y + (b + 0.5) / n) / s;
+      for (let a = 0; a < n; a++, i += 4) {
+        const mx = (x + (a + 0.5) / n) / s, h = hAt(D, mx, my), dx = (hAt(D, mx + st * q, my) - hAt(D, mx - st * q, my)) * inv, dy = (hAt(D, mx, my + st * q) - hAt(D, mx, my - st * q)) * inv;
+        const l = 1 / Math.sqrt(1 + dx * dx + dy * dy), v = Math.min(1.12, Math.max(0.16, (0.5 * (dx + dy) + 0.7071) * l * 1.2)) * (0.72 + 0.28 * l), sea = h <= 0.05 && Math.abs(dx) + Math.abs(dy) < 1e-4;
+        d[i] = (sea ? 196 : 240) * v; d[i + 1] = (sea ? 208 : 236) * v; d[i + 2] = (sea ? 218 : 226) * v; d[i + 3] = 255;
+      }
+    }
+    const c = canvas(n, 'rel'); c.x.putImageData(im, 0, 0); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c.c, 0, 0, C, C); return 1;
+  }
+
   const canvas = (() => { const pool = {}; return (n, tag) => (pool[tag + n] ||= (() => { const c = new OffscreenCanvas(n, n); return { c, x: c.getContext('2d', { ...CPU, alpha: tag !== 'col' }) }; })()); })();
   const BLUE = { url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg', max: 8, min: 0, size: 256 };
 
@@ -443,7 +458,7 @@ OW.workerMain = function () {
     const sheets = await Promise.all(active.map(async o => {
       if (o.kind === 'names') return null;
       const c = new OffscreenCanvas(C, C), g = c.getContext('2d', CPU); g.imageSmoothingQuality = 'high';
-      const ok = o.kind === 'vector' ? await drawVector(g, C, o, z, x, y) : o.kind === 'shapes' ? drawShapes(g, C, o, z, x, y) : await drawRaster(g, C, o, z, x, y);
+      const ok = o.kind === 'vector' ? await drawVector(g, C, o, z, x, y) : o.kind === 'shapes' ? drawShapes(g, C, o, z, x, y) : o.kind === 'relief' ? drawRelief(g, C, o, z, x, y, D) : await drawRaster(g, C, o, z, x, y);
       return ok ? c : null;
     }));
     let blue = null;

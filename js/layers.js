@@ -20,6 +20,8 @@
 
   class On {
     constructor(def) { this.def = def; this.live = true; this.clean = []; this.frames = []; this.nears = []; this.values = {}; for (const c of def.controls) this.values[c.id] = c.value; this.color = (L.groups.find(g => g.id === def.group) || {}).color || '#000'; this.ac = new AbortController(); this.signal = this.ac.signal; this.note = ''; }
+    /* credit a source that changes with the place you are in */
+    by(name, url) { const k = name ? name + url : ''; if (k === this.byKey) return; this.byKey = k; this.credit = name ? [name, url] : null; if (OW.ui) OW.ui.credits(); }
     say(text, tone) { if (this.live) { this.note = text; this.tone = tone || ''; if (OW.ui) OW.ui.note(this.def.id, text, tone); } }
     count(n, one, many) { this.n = n; this.say(n ? `${n.toLocaleString('en')} ${n === 1 ? one : many || one + 's'}` : `No ${many || one + 's'} here`, n ? '' : 'none'); }
     get(k) { return this.values[k]; }
@@ -98,7 +100,7 @@
   H.nearest = (l, n) => { const c = OW.cam; return l.map(i => [(i.lat - c.lat) ** 2 + ((i.lon - c.lon) * Math.cos(c.lat * G.D2R)) ** 2, i]).sort((a, b) => a[0] - b[0]).slice(0, n).map(a => a[1]); };
   /* OpenStreetMap questions, spread over volunteer servers */
   const OVER = ['https://overpass.openstreetmap.fr/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
-  H.osm = async (on, q) => { let last; for (const s of OVER) { try { return (await OW.net.json(s + '?data=' + encodeURIComponent('[out:json][timeout:25];' + q), { signal: on.signal, tries: 1, timeout: 28000, parallel: 1, keep: 86400 })).elements; } catch (e) { last = e; if (on.signal.aborted) throw e; } } throw last; };
+  H.osm = async (on, q, csv) => { let last; for (const s of OVER) { try { const o = { signal: on.signal, tries: 1, timeout: 28000, parallel: 1, keep: csv ? 604800 : 86400 }, u = s + '?data=' + encodeURIComponent(`[out:${csv ? `csv(${csv};false;"|")` : 'json'}][timeout:25];` + q); if (!csv) return (await OW.net.json(u, o)).elements; const t = await OW.net.text(u, o); if (/^\s*</.test(t)) throw new Error('too-busy'); return t.split('\n').filter(Boolean).map(l => l.split('|')); } catch (e) { last = e; if (on.signal.aborted) throw e; } } throw last; }; // csv: a list of columns such as '::lat,::lon,name' gives rows of plain text, much lighter than full tags
   /* Wikidata questions. Plain ones go to QLever, a much faster public copy, then to Wikidata itself; ones that use Wikidata's own extras go straight there */
   const PRE = 'PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> ';
   H.wikidata = async (on, q, keep = 604800) => {
@@ -106,6 +108,8 @@
     return (await OW.net.json('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { signal: on.signal, keep, timeout: 40000, parallel: 2 })).results.bindings;
   };
   H.INAT = encodeURIComponent('(id:!t,location:!t,observed_on:!t,uri:!t,species_guess:!t,taxon:(name:!t,preferred_common_name:!t,iconic_taxon_name:!t),photos:(url:!t,attribution:!t),sounds:(file_url:!t,attribution:!t))');
+  /* a data file of this folder, fetched only when a layer needs it; works for pages opened from disk too */
+  const scripts = new Map(); H.script = src => { if (!scripts.has(src)) scripts.set(src, new Promise((yes, no) => { const s = document.createElement('script'); s.src = src; s.onload = yes; s.onerror = () => { scripts.delete(src); no(new Error('HTTP 404')); }; document.head.append(s); })); return scripts.get(src); };
   H.point = s => { const m = /^Point\((-?[\d.]+) (-?[\d.]+)\)/i.exec(s || ''); return m ? { lon: +m[1], lat: +m[2] } : null; };
   /* Prague's open data (IPR Praha, CC BY) and other ArcGIS services */
   H.arcgis = async (on, url, b, fields, more = '', keep = 86400) => {
