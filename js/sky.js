@@ -184,7 +184,7 @@ void main(){ vec3 s = vec3(36., 26., 36.), p = (fract(iSeed + uBox) - .5) * s; i
     U.uExp.value = Math.exp(Math.log(ex) * (1 - out) + ramp([[-90, 1.35], [-16, 1.35], [-4, 0.75], [10, -0.32], [90, -0.36]], el) * out);
     stars.turn(ms, f); stars.uV.value = Math.max(smooth(-6, -13, el) * Math.max((1 - cloud) ** 2 * (1 - 0.35 * S.urban), stars.boost), out * (0.45 + 0.4 * smooth(2, -8, el))); stars.mesh.visible = stars.uV.value > 0.02;
     const hour = time.local(), h = hour.getUTCHours() + hour.getUTCMinutes() / 60; U.uLit.value = ramp([[0, 0.17], [2, 0.07], [4.5, 0.05], [6, 0.24], [7.5, 0.4], [9, 0.25], [15.5, 0.3], [17.5, 0.5], [20, 0.58], [22, 0.44], [24, 0.17]], h);
-    OW.gfx.winter.value = S.winter(cam.lat, ms);
+    OW.gfx.winter.value = OW.world.photo ? 0 : S.winter(cam.lat, ms); // over an aerial photo, which is taken in summer, the trees keep their leaves
     const c2 = Math.round(cloud * 40) / 40, urban = Math.round(S.urban * 10) / 10; if (ambKey !== c2) { paintAmbient(c2); ambKey = c2; }
     const want2 = [sinSun, Math.log(alt + 30), c2, Math.min(1, 3 / vis / 0.0006 + S.hazeBoost * 900), moonUp, urban]; if (want2.some((v, i) => Math.abs(v - key[i]) > [0.0025, 0.06, 0.02, 0.05, 0.05, 0.05][i])) { paintSky(sinSun, alt, U.uDip.value, c2, want2[3], moonUp, urban); want2.forEach((v, i) => (key[i] = v)); }
     const u = dome.material.uniforms; u.uInv.value.copy(three.projectionMatrixInverse); u.uRot.value.copy(three.matrixWorld); u.uUrban.value = S.urban * (1 - 0.4 * smooth(200, 1500, alt)); u.uCover.value = cloud;

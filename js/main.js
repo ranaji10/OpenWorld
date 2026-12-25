@@ -15,7 +15,8 @@
   /* #lat,lon,height above ground,heading,pitch opens the world at that spot */
   const m = /^#(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash); let agl0 = cam.agl; if (m && Math.abs(+m[1]) <= 90) { cam.lat = Math.max(-84.9, Math.min(84.9, +m[1])); cam.lon = G.wrapLon(+m[2]); agl0 = +(m[3] || 200); cam.heading = +(m[4] || 0); cam.pitch = +(m[5] || -15); cam.ground = 0; cam.h = agl0; cam.agl = agl0; bootSay('Unfolding the map'); }
   view.linked = !!m; if (OW.intro) OW.intro.on = !view.linked; // opened from a shared address: go straight there, without the title
-  const wanted = ((/[#&]on=([\w,-]+)/.exec(location.hash) || [])[1] || '').split(',').filter(Boolean).slice(0, 12); // layers named in the address are switched on once the ground is there
+  /* The aerial photo is on from the start. An address that names its layers (&on=..., which may be empty) gets exactly those instead. */
+  const START = (OW.start = ['aerial']), named = /[#&]on=([\w,-]*)/.exec(location.hash), wanted = (named ? named[1].split(',') : START).filter(Boolean).slice(0, 12), early = wanted.filter(id => START.includes(id)); // other layers named in the address are switched on once the ground is there
   OW.frame = new G.Frame(cam.lat, cam.lon);
 
   /* The picture is drawn to one side first, at a size that follows what the graphics card can keep up with, and then
@@ -80,14 +81,14 @@ void main() {
     let t = 0, d = above(0), last = 0; for (let i = 0; i < 260; i++) { last = t; t += Math.max(1.2, Math.min(d * 0.6, 1e6)); d = above(t); if (d <= 0) { let a = last, b = t; for (let k = 0; k < 18; k++) { const m2 = (a + b) / 2; if (above(m2) > 0) a = m2; else b = m2; } return { ...geoAt(b), dist: b }; } if (t > 9e7 || (d > cam.h * 1.5 && ray.y > 0)) return null; } return null;
   };
 
-  let prev = performance.now(), frames = 0, since = prev, settled = false, landed = false, began = 0, seed = 0, seedT = 0;
+  let prev = performance.now(), frames = 0, since = prev, settled = false, landed = false, began = 0, seed = 0, seedT = 0, laid = false;
   function frame(now) {
     requestAnimationFrame(frame); if (OW.paused || lost) { prev = now; return; } const dt = Math.min(0.25, (now - prev) / 1000); prev = now;
     // until a fine enough piece of ground has arrived, keep the height you came for above whatever ground is known
     const g = OW.world.heightAt(cam.lat, cam.lon);
     if (!landed && g !== null) { if (OW.controls.used()) landed = true; else { cam.h += g - cam.ground; cam.ground = g; if (OW.world.heightZ >= 11 || OW.world.settled) { landed = true; cam.h = g + agl0; if (agl0 < 3) cam.mode = 'walk'; if (OW.ui) OW.ui.mode(); } } }
     if (g !== null) { if (OW.intro && OW.intro.on) OW.intro.frame(dt); else OW.controls.update(dt); }
-    aim(); OW.sky.update(dt, cam, camera); OW.world.update(dt, cam); if (OW.indoor) OW.indoor.update(dt); OW.layers.update(dt); OW.pins.update(dt); renderer.info.reset();
+    aim(); OW.sky.update(dt, cam, camera); OW.world.update(dt, cam); if (OW.indoor) OW.indoor.update(dt); OW.layers.update(dt); OW.pins.update(dt); OW.gfx.tops(renderer, scene, cam, OW.world.sig); renderer.info.reset();
     OW.gfx.shadows(renderer, scene, camera.position, look, cam.agl, view.shadows);
     renderer.setRenderTarget(stage); renderer.render(scene, camera); view.calls = renderer.info.render.calls; view.triangles = renderer.info.render.triangles;
     const L = view.look, u = soft.u, glow = view.bloom && L.bloom > 0;
@@ -96,6 +97,7 @@ void main() {
     u.uGlow.value = glow ? L.bloom : 0; u.uGrain.value = L.grain; u.uVig.value = L.vignette; u.uGrade.value = L.grade; u.uSeed.value = seed;
     renderer.setRenderTarget(null); renderer.render(soft.scene, flat);
     frames++; if (now - since > 1000) { view.fps = Math.round((frames * 1000) / (now - since)); frames = 0; since = now; tune(now); if (OW.ui) OW.ui.second(); }
+    if (!laid && OW.world.started && (OW.here.at || now - began > 4000)) { laid = true; for (const id of early) OW.layers.turnOn(id); } // the photo goes down as soon as the world knows which country it is over, so the ground is painted once and not twice
     if (!settled && OW.world.started && (OW.world.settled || now - began > 14000) && OW.world.stats.ground > 3) { settled = true; view.settled = true; if (OW.ui && OW.ui.ready) OW.ui.ready(); else boot.classList.add('gone'); for (const id of wanted) OW.layers.turnOn(id); } // the title stays up until you say you want in (js/ui.js)
   }
 
@@ -134,7 +136,7 @@ void main() {
     } catch (e) { console.info('warm-up skipped', e && e.message); }
     scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
-  OW.world.init().then(async () => { began = performance.now(); cam.h = cam.ground + agl0; const w = warm(); requestAnimationFrame(frame); await w; }, e => { bootSay('The map server did not answer. Check your connection and reload the page.'); boot.classList.add('stuck'); console.error(e); });
+  OW.world.init().then(async () => { began = performance.now(); cam.h = cam.ground + agl0; OW.here.update(); const w = warm(); requestAnimationFrame(frame); await w; }, e => { bootSay('The map server did not answer. Check your connection and reload the page.'); boot.classList.add('stuck'); console.error(e); });
   /* markers are painted on a sheet with the same lettering as the page: paint them again once it has arrived */
   Promise.all([document.fonts.load('700 30px "Sofia Sans"'), document.fonts.ready]).then(() => OW.pins.redraw()).catch(() => {});
 })();

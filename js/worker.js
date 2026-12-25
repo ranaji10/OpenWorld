@@ -457,10 +457,12 @@ OW.workerMain = function () {
     if (!list || !self.FontFace || !self.fonts) return;
     lettered = Promise.race([Promise.all(list.map(([u, range]) => new FontFace('Sofia Sans', `url(${u}) format("woff2")`, { weight: '300 800', unicodeRange: range }).load().then(f => self.fonts.add(f)))).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   }
+  /* a layer may fade out towards the ground (fade: [last level in full, first level without]): a satellite picture is fine from high up and a blur at your feet */
+  const part = (o, z) => (!o.fade ? 1 : z <= o.fade[0] ? 1 : z >= o.fade[1] ? 0 : (o.fade[1] - z) / (o.fade[1] - o.fade[0]));
   async function ground(j) {
     if (j.z >= 15) await lettered;
     const { z, x, y, paintOnly } = j, C = j.size || 512, sz = Math.min(z, 14), k = 2 ** (z - sz);
-    const s1 = 2 ** z, active = overlays.filter(o => z >= (o.from || 0) && z <= (o.to ?? 99) && (!o.box || hit(o.box, [x / s1, y / s1, (x + 1) / s1, (y + 1) / s1])));
+    const s1 = 2 ** z, active = overlays.filter(o => z >= (o.from || 0) && z <= (o.to ?? 99) && part(o, z) > 0 && (!o.box || hit(o.box, [x / s1, y / s1, (x + 1) / s1, (y + 1) / s1])));
     const [T, D] = await Promise.all([vector(sz, Math.floor(x / k), Math.floor(y / k)).catch(() => EMPTY), dem(z, x, y)]);
     // layers that need the network load into their own canvases first, so painting itself never waits
     const sheets = await Promise.all(active.map(async o => {
@@ -483,8 +485,8 @@ OW.workerMain = function () {
         const e = canvas(256, 'emit'); e.x.globalCompositeOperation = 'source-over'; e.x.fillStyle = '#000'; e.x.fillRect(0, 0, 256, 256); e.x.drawImage(s, 0, 0, 256, 256); e.x.globalCompositeOperation = 'multiply'; e.x.fillStyle = '#f00'; e.x.fillRect(0, 0, 256, 256);
         aux.x.globalCompositeOperation = 'lighter'; aux.x.drawImage(e.c, 0, 0); aux.x.globalCompositeOperation = 'source-over'; return;
       }
-      g.globalAlpha = o.alpha ?? 1; g.globalCompositeOperation = o.blend || 'source-over'; g.drawImage(s, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-      if (o.solid) { const e = canvas(256, 'cut'); e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, 256, 256); e.x.drawImage(s, 0, 0, 256, 256); e.x.globalCompositeOperation = 'source-in'; e.x.fillStyle = '#000'; e.x.fillRect(0, 0, 256, 256); aux.x.drawImage(e.c, 0, 0); }
+      const k = part(o, z); g.globalAlpha = (o.alpha ?? 1) * k; g.globalCompositeOperation = o.blend || 'source-over'; g.drawImage(s, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      if (o.solid) { const e = canvas(256, 'cut'); e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, 256, 256); e.x.drawImage(s, 0, 0, 256, 256); e.x.globalCompositeOperation = 'source-in'; e.x.fillStyle = '#000'; e.x.fillRect(0, 0, 256, 256); aux.x.globalAlpha = k; aux.x.drawImage(e.c, 0, 0); aux.x.globalAlpha = 1; }
     });
 
     // slope of the ground, for sunlight on hills

@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const OW = window.OW, T = THREE, G = OW.geo, U = OW.U, { merc } = G, N = 32, V = N + 1;
-  const W = (OW.world = { tiles: new Map(), cities: new Map(), quality: 0.85, paint: [], version: 0, stats: { ground: 0, waiting: 0, buildings: 0, trees: 0, held: 0, depth: 0 } });
+  const W = (OW.world = { tiles: new Map(), cities: new Map(), quality: 0.85, paint: [], version: 0, painted: 0, sig: '', photo: false, stats: { ground: 0, waiting: 0, buildings: 0, trees: 0, held: 0, depth: 0 } });
   const scene = () => OW.view.scene;
 
   /* ---- workers ---- */
@@ -87,16 +87,16 @@
     }
     if (mask) draw(t, mask);
   }
-  function finish(t, o, repaint) {
+  function finish(t, o, repaint, photo) {
     const map = new T.Texture(o.image); map.colorSpace = T.SRGBColorSpace; map.flipY = false; map.generateMipmaps = true; map.minFilter = T.LinearMipmapLinearFilter; map.anisotropy = W.quality > 0.8 ? 4 : 2; map.needsUpdate = true;
     const mask = new T.DataTexture(o.mask, 256, 256, T.RGBAFormat); mask.minFilter = T.LinearMipmapLinearFilter; mask.magFilter = T.LinearFilter; mask.generateMipmaps = true; mask.needsUpdate = true;
     map.onUpdate = () => { if (o.image.close) o.image.close(); map.onUpdate = null; };
     if (!repaint || !t.mesh) {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(o.pos, 3)); g.setAttribute('aH', new T.BufferAttribute(o.hgt, 1)); g.setAttribute('uv', uvA); g.setIndex(indexFor(15, false)); t.lo = o.lo; t.hi = o.hi; t.hgt = o.hgt;
       g.boundingSphere = new T.Sphere(new T.Vector3(0, (o.lo + o.hi) / 2, 0), (t.z < 5 ? t.S * 1.2 : Math.hypot(t.S * 0.76, (o.hi - o.lo) / 2 + (t.S * t.S) / (4 * G.R))) + t.cap);
-      const m = OW.gfx.ground(); m.uniforms.uGrain.value = 14 * 2 ** (18 - t.z); m.uniforms.uTiny.value = t.z < 13 ? 0.8 : 1; t.mesh = new T.Mesh(g, m); t.mesh.visible = false; scene().add(t.mesh); OW.place(t.mesh, t.lat, t.lon);
+      const m = OW.gfx.ground(); m.uniforms.uGrain.value = 14 * 2 ** (18 - t.z); m.uniforms.uTiny.value = t.z < 13 ? 0.8 : 1; t.mesh = new T.Mesh(g, m); t.mesh.visible = false; t.mesh.layers.enable(3); scene().add(t.mesh); OW.place(t.mesh, t.lat, t.lon); // layer 3: what is copied from straight above for the roofs (js/gfx.js)
     } else { t.mesh.material.uniforms.uMap.value.dispose(); t.mesh.material.uniforms.uMask.value.dispose(); }
-    t.mesh.material.uniforms.uMap.value = map; t.mesh.material.uniforms.uMask.value = mask;
+    t.mesh.material.uniforms.uMap.value = map; t.mesh.material.uniforms.uMask.value = mask; t.mesh.material.uniforms.uPhoto.value = photo ? 1 : 0; W.painted++;
   }
   function drop(t) { if (t.mesh) { OW.unplace(t.mesh); scene().remove(t.mesh); t.mesh.geometry.deleteAttribute('uv'); t.mesh.geometry.setIndex(null); t.mesh.geometry.dispose(); t.mesh.material.uniforms.uMap.value.dispose(); t.mesh.material.uniforms.uMask.value.dispose(); t.mesh.material.dispose(); } W.tiles.delete(t.k); }
   const arrived = [];
@@ -166,7 +166,7 @@
 
   /* ---- what the layers drape over the ground ---- */
   const drapes = new Map();
-  function sendDrapes() { const l = [...drapes.values()].map(({ seen, ...o }) => o).sort((a, b) => (a.order || 0) - (b.order || 0)); tell({ type: 'overlays', list: l }); W.version++; U.uGlow.value = Math.max(0, ...l.map(o => o.glow || 0)); U.uCity.value = l.some(o => o.emit) ? 0.95 : 0; U.uGhost.value = Math.max(0, ...l.map(o => o.ghost || 0)); }
+  function sendDrapes() { const l = [...drapes.values()].map(({ seen, ...o }) => o).sort((a, b) => (a.order || 0) - (b.order || 0)); tell({ type: 'overlays', list: l }); W.version++; U.uGlow.value = Math.max(0, ...l.map(o => o.glow || 0)); U.uCity.value = l.some(o => o.emit) ? 0.95 : 0; U.uGhost.value = Math.max(0, ...l.map(o => o.ghost || 0)); W.photo = l.some(o => o.roofs); U.uRoofs.value = W.photo ? 1 : 0; } // roofs: an aerial photo sharp enough to show the roofs, which the houses then wear (js/gfx.js)
   W.drape = o => { const id = 'd' + nextId++, box = o.area && [merc.x(o.area[0]), merc.y(o.area[3]), merc.x(o.area[2]), merc.y(o.area[1])]; drapes.set(id, { ...o, id, box }); sendDrapes(); const seen = { hit: 0, miss: 0 }; drapes.get(id).seen = seen; return { seen, set: p => { if (!drapes.has(id)) return; Object.assign(drapes.get(id), p); sendDrapes(); }, shapes: d => { tell({ type: 'shapes', id, data: d }); W.version++; }, off: () => { if (drapes.delete(id)) { tell({ type: 'shapes', id, data: null }); sendDrapes(); } } }; };
   W.pois = (x, y) => ask(owner(14, x, y), { type: 'pois', x, y });
   W.features = q => ask(pool[Math.abs(q.x * 7 + q.y * 13) % pool.length], { type: 'features', ...q });
@@ -195,7 +195,7 @@
   W.update = (dt, cam) => {
     if (!W.started) return; const c3 = OW.view.camera, now = performance.now(); clock += dt;
     // textures go to the graphics card a few at a time, so arriving tiles never cause a stutter
-    for (let n = 0; n < (cam.flight || !W.settled ? 3 : 2) && arrived.length; n++) { const [t, o, ver, re] = arrived.shift(); for (const [id, ok] of o.sheets) { const d = drapes.get(id); if (d && d.seen) d.seen[ok ? 'hit' : 'miss']++; } t.state = 0; t.fails = 0; W.paint.push(o.ms); if (W.paint.length > 60) W.paint.shift(); if (W.tiles.get(t.k) !== t) { if (o.image.close) o.image.close(); n--; continue; } finish(t, o, re); t.painted = ver; }
+    for (let n = 0; n < (cam.flight || !W.settled ? 3 : 2) && arrived.length; n++) { const [t, o, ver, re] = arrived.shift(); let photo = false; for (const [id, ok] of o.sheets) { const d = drapes.get(id); if (d && d.seen) d.seen[ok ? 'hit' : 'miss']++; if (d && ok && d.roofs) photo = true; } t.state = 0; t.fails = 0; W.paint.push(o.ms); if (W.paint.length > 60) W.paint.shift(); if (W.tiles.get(t.k) !== t) { if (o.image.close) o.image.close(); n--; continue; } finish(t, o, re, photo); t.painted = ver; }
     if (clock < 0.09) return; clock = 0; W.tick++;
     pm.multiplyMatrices(c3.projectionMatrix, c3.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
     const px = (innerHeight * OW.view.ratio) / (2 * Math.tan((cam.fov * G.D2R) / 2)), rush = cam.flight && cam.flight.t < 0.7 ? 0.5 : 1, K = Math.min(2.1, (px / 620) * W.quality * rush), top = 18; // coarser while rushing past
@@ -213,6 +213,7 @@
       else if (t.state === 0 && now > (t.retry || 0) && fetchGround(t)) started++;
     }
     W.stats.waiting = wish.length; W.stats.missing = missing; W.stats.ground = show.length; W.stats.depth = deep;
+    { let h = 0; for (const t of show) h = (Math.imul(h, 31) + t.z * 7 + t.x * 13 + t.y * 17 + t.mask) | 0; W.sig = W.painted + ':' + h; } // changes whenever the ground looks different: other tiles drawn, or a new picture on one
     if (!W.settled && roots === 4 && (missing === 0 || deep >= Math.min(top, 15))) W.settled = true; // enough of the ground stands to lift the curtain
     // houses thin out with distance, in steps that do not flip back and forth; trees thin out one by one
     U.uStand.value = 1 - OW.sky.smooth(4300, 5500, cam.agl);

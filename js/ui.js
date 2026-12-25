@@ -72,7 +72,7 @@
       if (d.go) { const gs = [].concat(d.go); for (const g of gs) m.append(sign({ why: '', ...g })); }
       m.append(el('p', 'src', `<a href="${esc(d.source[1])}" target="_blank" rel="noopener">${esc(d.source[0])}</a>, ${esc(d.licence)}${d.personal ? '. <b>Personal use only</b>' : ''}`)); r.append(m); const run = L.running.get(id); if (run) UI.note(id, run.note, run.tone);
     }
-    const n = [...wrap.querySelectorAll('.row.on')].length; head.querySelector('em').textContent = n ? n + ' on' : ''; wrap.classList.toggle('lit', n > 0); tally(); UI.credits();
+    const n = [...wrap.querySelectorAll('.row.on')].length; head.querySelector('em').textContent = n ? n + ' on' : ''; wrap.classList.toggle('lit', n > 0); tally(); UI.credits(); if (id === 'aerial') $('#photo').setAttribute('aria-pressed', on);
   };
   UI.setControl = (id, k, v) => { const x = rows.get(id), w = x && x.r.querySelector(`[data-c="${k}"]`), c = x && x.d.controls.find(q => q.id === k); if (!w) return; if (c.type === 'button') { w.textContent = v ? c.stop : c.label; return; } const i = w.querySelector('input,select'); i.value = v; const b = w.querySelector('b'); if (b) b.textContent = c.show ? c.show(+v) : v; };
   UI.note = (id, text, tone) => { const x = rows.get(id), p = x && x.r.querySelector('.note'); if (p) { p.textContent = text; p.dataset.tone = tone || ''; } };
@@ -108,7 +108,7 @@
   };
   /* the address bar always holds the spot you are at and the layers that are on, so any view can be bookmarked or sent to a friend */
   let shared = '';
-  const share = () => { if (cam.flight || !OW.world.started || !(UI.touched || OW.controls.used() || L.running.size)) return; const on = [...L.running.keys()].join(','), h = `#${cam.lat.toFixed(5)},${cam.lon.toFixed(5)},${cam.agl < 100 ? cam.agl.toFixed(1) : Math.round(cam.agl)},${Math.round(cam.heading)},${Math.round(cam.pitch)}${on ? '&on=' + on : ''}`; if (h === shared) return; shared = h; try { history.replaceState(null, '', h); } catch (e) { /* some browsers refuse this for pages opened from disk */ } };
+  const share = () => { const on = [...L.running.keys()].join(','), usual = on === (OW.start || []).join(','); if (cam.flight || !OW.world.started || !OW.view.settled || !(UI.touched || OW.controls.used() || !usual)) return; const h = `#${cam.lat.toFixed(5)},${cam.lon.toFixed(5)},${cam.agl < 100 ? cam.agl.toFixed(1) : Math.round(cam.agl)},${Math.round(cam.heading)},${Math.round(cam.pitch)}${usual ? '' : '&on=' + on}`; /* the layers are named whenever they differ from what is on at the start, also when none is on */ if (h === shared) return; shared = h; try { history.replaceState(null, '', h); } catch (e) { /* some browsers refuse this for pages opened from disk */ } };
   addEventListener('hashchange', () => { if (location.hash === shared) return; const m = /^#(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash); if (m && Math.abs(+m[1]) <= 90) OW.go({ lat: +m[1], lon: G.wrapLon(+m[2]), agl: +(m[3] || 200), heading: +(m[4] || 0), pitch: +(m[5] || -15) }); });
 
   /* ---- how high you are: a scale of the heights worth stopping at, from the street to orbit ---- */
@@ -124,6 +124,7 @@
     pad.onpointerdown = e => { id = e.pointerId; pad.setPointerCapture(id); OW.controls.stop(); move(e); }; pad.onpointermove = e => { if (e.pointerId === id) move(e); }; pad.onpointerup = pad.onpointercancel = end;
     for (const b of document.querySelectorAll('#lift button')) { const v = +b.dataset.v; b.onpointerdown = e => { b.setPointerCapture(e.pointerId); OW.controls.stop(); OW.controls.touch.up = v; }; b.onpointerup = b.onpointercancel = () => (OW.controls.touch.up = 0); }
     $('#menu').onclick = () => UI.sheet(!document.body.classList.contains('menu')); $('#shut').onclick = () => UI.sheet(false);
+    $('#photo').onclick = () => { UI.touched = true; L.toggle('aerial'); OW.view.canvas.focus({ preventScroll: true }); }; $('#photo').hidden = !L.byId.has('aerial'); // the ground as a plane photographed it, or as a drawn map
     new MutationObserver(() => $('#menu').setAttribute('aria-expanded', document.body.classList.contains('menu'))).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // a dropped file opens the sheet too (js/weave.js)
   }
   /* the layers slide in from the left, and out again */

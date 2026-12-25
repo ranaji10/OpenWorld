@@ -41,6 +41,7 @@
     uLit: { value: 0 }, uCity: { value: 0 }, uRoad: { value: 1 }, uGlow: { value: 0 }, uContour: { value: 0 }, uYear: { value: 99999 }, uAge: { value: 0 }, uGhost: { value: 0 }, uWind: { value: new T.Vector2(1, 0) }, uStand: { value: 1 },
     uView: { value: new T.Vector2(1, 1) },
     uAirK: { value: v3() }, uAmbN: { value: v3() }, uSolN: { value: v3() }, uNitN: { value: 0 }, uSunAz: { value: new T.Vector2(1, 0) }, uHor: { value: hor },
+    uTop: { value: 0 }, uRoofs: { value: 0 }, uTopA: { value: null }, uTopB: { value: null }, uTopC: { value: null }, uBoxA: { value: v3(1e9, 1e9, 1) }, uBoxB: { value: v3(1e9, 1e9, 1) }, uBoxC: { value: v3(1e9, 1e9, 1) }, // the ground seen from straight above, for the roofs (see the end of this file)
   });
 
   const COMMON = /* glsl */ `
@@ -147,10 +148,12 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
   const groundFS = AIRF + /* glsl */ `
-uniform sampler2D uMap, uMask; uniform float uGrain, uGlow, uCity, uRoad, uContour, uTiny;
+uniform sampler2D uMap, uMask; uniform float uGrain, uGlow, uCity, uRoad, uContour, uTiny, uTop, uPhoto;
 varying vec3 vP, vUp, vE, vS; varying vec2 vUv; varying float vH;
 void main() {
-  vec3 alb = texture(uMap, vUv).rgb; vec4 m = texture(uMask, vUv);
+  vec3 alb = texture(uMap, vUv).rgb;
+  if (uTop > .5) { gl_FragColor = vec4(alb, uPhoto); return; } // copied from straight above for the roofs: the bare picture, and whether it is a photo
+  vec4 m = texture(uMask, vUv);
   vec2 q = (m.ba * 255. - 127.5) / 127.;
   vec3 up = normalize(vUp), n = normalize(vE * q.x + up * sqrt(max(1. - dot(q, q), .04)) + vS * q.y), v = uCam - vP;
   float dist = length(v); v /= dist;
@@ -185,7 +188,7 @@ void main() {
 }`;
   /* The land is not drawn over anything that has marked its spot in the picture: the inside of a house built into a slope (js/indoor.js). 517: not equal, 519: always, 7680: keep, 7681: replace */
   const STENCIL = { keepOut: { stencilWrite: true, stencilFunc: 517, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7680 }, mark: { stencilWrite: true, stencilFunc: 519, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 } };
-  const ground = () => material({ side: T.DoubleSide, ...STENCIL.keepOut, vs: groundVS, fs: groundFS, also: ['uGlow', 'uCity', 'uRoad', 'uContour'], uniforms: { uMap: { value: null }, uMask: { value: null }, uGrain: { value: 16 }, uTiny: { value: 1 } } });
+  const ground = () => material({ side: T.DoubleSide, ...STENCIL.keepOut, vs: groundVS, fs: groundFS, also: ['uGlow', 'uCity', 'uRoad', 'uContour', 'uTop'], uniforms: { uMap: { value: null }, uMask: { value: null }, uGrain: { value: 16 }, uTiny: { value: 1 }, uPhoto: { value: 0 } } });
 
   /* ---------------------------------------------------------------- buildings */
   const RISE = /* glsl */ `
@@ -200,7 +203,19 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
   const cityFS = NEARF + /* glsl */ `
-uniform float uLit, uAge, uGhost, uGlow; varying vec3 vP, vN, vC, vUp; varying vec2 vUv; varying float vLow; flat varying float vKind, vSeed, vYear;
+uniform float uLit, uAge, uGhost, uGlow, uRoofs; uniform sampler2D uTopA, uTopB, uTopC; uniform vec3 uBoxA, uBoxB, uBoxC; varying vec3 vP, vN, vC, vUp; varying vec2 vUv; varying float vLow; flat varying float vKind, vSeed, vYear;
+/* The photo on the ground shows the roofs as well. Three copies of the ground seen from straight above are kept, each four
+   times wider than the last: a roof takes its picture from the sharpest one that reaches it, with a soft join between them. */
+vec4 above(sampler2D t, vec3 box, vec2 p, vec2 dx, vec2 dy, out float w) {
+  vec2 q = (p - box.xy) * box.z; w = 1. - smoothstep(.43, .49, max(abs(q.x), abs(q.y)));
+  return w > 0. ? textureGrad(t, vec2(.5 + q.x, .5 - q.y), vec2(dx.x, -dx.y) * box.z, vec2(dy.x, -dy.y) * box.z) : vec4(0.);
+}
+vec4 fromAbove(vec2 p) {
+  vec2 dx = dFdx(p), dy = dFdy(p); float wa, wb, wc;
+  vec4 a = above(uTopA, uBoxA, p, dx, dy, wa); if (wa > .999) return a;
+  vec4 b = above(uTopB, uBoxB, p, dx, dy, wb); if (wb > .999) return mix(b, a, wa);
+  vec4 c = above(uTopC, uBoxC, p, dx, dy, wc); return mix(mix(c * wc, b, wb), a, wa);
+}
 /* share of a pixel of width w covered by the span a..b of a repeating cell */
 float span(float a, float b, float x, float w) { float f = fract(x), s = clamp((min(f + w * .5, b) - max(f - w * .5, a)) / max(w, 1e-4), 0., 1.); return mix(s, b - a, smoothstep(.55, 1.3, w)); }
 vec3 ages(float y) { // oldest deep red, newest pale blue
@@ -210,7 +225,7 @@ vec3 ages(float y) { // oldest deep red, newest pale blue
 }
 void main() {
   vec3 n = normalize(vN), up = normalize(vUp), v = uCam - vP; float dist = length(v); v /= dist;
-  vec3 alb = vC, emit = vec3(0.); float night = vNit, gloss = 0.;
+  vec3 alb = vC, emit = vec3(0.); float night = vNit, gloss = 0., photo = 0.;
   if (uAge > .5) alb = vYear > 1. ? ages(vYear) : vec3(.22);
   if (vKind < 7.) {
     vec2 w = fwidth(vUv), id = floor(vUv); float shop = step(vUv.y, 1.) * step(.5, vKind) * step(vKind, 1.5);
@@ -231,16 +246,17 @@ void main() {
   } else {
     float s = texture(uNoise, vP.xz * .11).b; alb *= .86 + .28 * s;
     if (vKind > 7.5 && vKind < 8.5) { float f = vP.y * 3., w = fwidth(f); alb *= mix(1., .86 + .14 * smoothstep(0., .3, fract(f)), 1. - smoothstep(.25, .9, w)); } // rows of tiles on a sloping roof, while near enough to tell them apart
+    if (uRoofs > 0. && vKind > 7.5 && uAge < .5) { vec4 t = fromAbove(vP.xz); photo = t.a * uRoofs; alb = mix(alb, t.rgb * (1. - .6 * uGlow), photo); } // the real roof, as the plane saw it
     alb = mix(alb, vec3(.80, .84, .90), uSnow * smoothstep(.45, .8, dot(n, up)) * .95);
   }
   vec3 c = alb * lit(n, up, vP);
   if (gloss > 0.) c += skyAt(normalize(reflect(-v, n) + up * .06)) * gloss * .8;
   c += lamp(emit + alb * vec3(1., .62, .3) * .34 * night * exp(-max(vLow, 0.) * .22) * step(vKind, 6.));
-  c += lamp(alb * uAge * .28 * mix(.3, 1., night));
+  c += lamp(alb * uAge * .28 * mix(.3, 1., night)) + lamp(alb * uGlow * mix(.25, 1., night)) * photo; // a photographed roof is lit like the photographed ground beside it
   float a = 1.; if (uGhost > 0.) { a = 1. - uGhost * .72; if (hash1(gl_FragCoord.xy) > a) discard; }
   gl_FragColor = vec4(tone(veil(c)), 1.);
 }`;
-  const city = () => material({ vs: cityVS, fs: cityFS, also: ['uLit', 'uYear', 'uStand', 'uAge', 'uGhost', 'uGlow', ...NEARU] });
+  const city = () => material({ vs: cityVS, fs: cityFS, also: ['uLit', 'uYear', 'uStand', 'uAge', 'uGhost', 'uGlow', 'uRoofs', 'uTopA', 'uTopB', 'uTopC', 'uBoxA', 'uBoxB', 'uBoxC', ...NEARU] });
   const cityDepth = () => new T.ShaderMaterial({ uniforms: { uYear: U.uYear, uStand: U.uStand }, vertexShader: RISE + 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(raised(),1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.);}' });
 
   /* ---------------------------------------------------------------- trees */
@@ -385,6 +401,31 @@ void main() {
   /* after the world's origin moved, the old shadow picture no longer fits: draw it again at once */
   const reshadow = () => { last.p.set(1e9, 0, 0); };
 
+  /* ---------------------------------------------------------------- the ground from straight above, for the roofs
+     An aerial photo shows the roofs too, but it lies flat on the ground under the houses. So where one is on (a layer
+     says so with roofs: true), the picture of the ground is copied into three squares around you, as seen from straight
+     above: 360 m, 1.4 km and 5.8 km wide, the nearest the sharpest. The houses read their roofs from these. A copy is
+     made again when you have moved on, or when the ground has changed, one copy at a time and never more than a few
+     times a second, so it costs next to nothing. Only the ground is copied: it alone is on the fourth layer of sight. */
+  const small = matchMedia('(pointer: coarse)').matches, tc = new T.OrthographicCamera(-1, 1, 1, -1, 1000, 60000); tc.layers.set(3); tc.up.set(0, 0, -1);
+  const TOPS = [[360, 2048, 260, 'A'], [1440, 2048, 650, 'B'], [5760, 1024, 1500, 'C']].map(([size, n, wait, k]) => { const rt = new T.WebGLRenderTarget(small ? n / 2 : n, small ? n / 2 : n, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, colorSpace: T.SRGBColorSpace }); rt.texture.anisotropy = 4; U['uTop' + k].value = rt.texture; return { size, wait, rt, box: U['uBox' + k].value, at: null, sig: '', t: 0 }; });
+  const tw = [0, 0, 0], was = new T.Color();
+  function tops(renderer, scene, cam, sig) {
+    if (U.uRoofs.value < 0.5) return; const f = OW.frame, G = OW.geo, now = performance.now(), ahead = cam.pitch > -62 ? 0.2 : 0; let due = null, most = 0;
+    for (const c of TOPS) {
+      if (c.at) { f.toWorld(c.at[0], c.at[1], 0, tw); c.box.set(tw[0], tw[2], 1 / c.size); } // where the copy lies in the world as it is placed right now
+      const want = G.dest(cam.lat, cam.lon, cam.heading, c.size * ahead), off = c.at ? G.distance(c.at[0], c.at[1], want[0], want[1]) / c.size : 9;
+      const need = off > 0.14 ? 2 + off : c.sig !== sig && now - c.t > c.wait ? 1 : 0; if (need > most) { most = need; due = c; c.want = want; } // moved on, or the ground has changed
+    }
+    if (!due || cam.flight && cam.flight.t < 0.8 && most < 9) return; // not while rushing past: what you fly over is gone before it is sharp
+    const c = due, h = c.size / 2; c.at = c.want; c.sig = sig; c.t = now; f.toWorld(c.at[0], c.at[1], 0, tw); c.box.set(tw[0], tw[2], 1 / c.size);
+    tc.left = tc.bottom = -h; tc.right = tc.top = h; tc.position.set(tw[0], tw[1] + 30000, tw[2]); tc.lookAt(tw[0], tw[1], tw[2]); tc.updateMatrixWorld(); tc.updateProjectionMatrix();
+    const a = renderer.getClearAlpha(); renderer.getClearColor(was); renderer.setClearColor(0x000000, 0); U.uTop.value = 1;
+    renderer.setRenderTarget(c.rt); renderer.clear(); renderer.render(scene, tc); renderer.setRenderTarget(null);
+    U.uTop.value = 0; renderer.setClearColor(was, a);
+  }
+  const retop = () => { for (const c of TOPS) { c.at = null; c.sig = ''; c.box.set(1e9, 1e9, 1); } };
+
   /* One small thing of every kind, so the graphics card can prepare its programs while the curtain is still down.
      Without this the first tree, the first shadow and the first house each cost a stutter in mid flight. */
   function warm() {
@@ -398,7 +439,7 @@ void main() {
   }
 
   /* the shadow picture must exist before anything reads it */
-  const ready = renderer => { renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.setRenderTarget(null); last.ok = false; U.uShadowOn.value = 0; };
+  const ready = renderer => { renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.setRenderTarget(null); last.ok = false; U.uShadowOn.value = 0; retop(); };
 
-  OW.gfx = { ready, lines, material, welded, STENCIL, ground, city, cityDepth, tree, treeDepth, treeShape, solid, joined, winter, castShadow, dropShadow, shadows, reshadow, warm, COMMON, amb, sky, hor, SKYW, SKYH, noise, last };
+  OW.gfx = { ready, lines, material, welded, STENCIL, ground, city, cityDepth, tree, treeDepth, treeShape, solid, joined, winter, castShadow, dropShadow, shadows, reshadow, tops, retop, warm, COMMON, amb, sky, hor, SKYW, SKYH, noise, last };
 })();
