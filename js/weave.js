@@ -2,7 +2,7 @@
    A stream is a list of things that were never meant for a map: notes, posts, marks, a table.
    Whatever carries a position is set down where it belongs, and tracks are drawn on the ground.
    Everything else becomes a butterfly: it hatches at the stream's home on the day it was written
-   and has been travelling since, at the pace of a real one, on a course of its own.
+   and, after a few days close by, has been travelling since, at the pace of a real one, on a course of its own.
 
    OW.stream({
      id, name, about, source: ['Name', 'https://...'], licence,
@@ -61,7 +61,7 @@
   const VS = /* glsl */ `
 attribute vec4 iAt, iLook; uniform vec2 uAtlas; varying vec2 vW, vCell;
 void main() {
-  float ph = iLook.z * 6.2832, t = uTime, d0 = distance(iAt.xyz, uCam), s = iAt.w * max(.24, d0 * .017), r = (2.5 + 7. * fract(iLook.z * 7.3)) * min(1., .3 + d0 / 60.);
+  float ph = iLook.z * 6.2832, t = uTime, d0 = distance(iAt.xyz, uCam), s = iAt.w * max(.34, d0 * .03), r = (2.5 + 7. * fract(iLook.z * 7.3)) * min(1., .3 + d0 / 60.);
   // a restless loop around its own spot, nose into the turn
   vec3 off = vec3(sin(t * .31 + ph) * r + sin(t * .93 + ph * 2.) * 1.2, 1.6 + 1.2 * sin(t * .57 + ph * 3.) + .4 * sin(t * 2.1 + ph), cos(t * .27 + ph * 1.7) * r + cos(t * 1.1 + ph) * 1.2);
   vec2 f = normalize(vec2(cos(t * .31 + ph) * .31 * r + cos(t * .93 + ph * 2.) * 1.1, -sin(t * .27 + ph * 1.7) * .27 * r - sin(t * 1.1 + ph) * 1.3) + 1e-4);
@@ -85,9 +85,9 @@ void main() {
   }
   const hexField = s => { const o = new Uint8Array(FW * FH * 3); for (let i = 0; i < o.length; i++) o[i] = parseInt(s.substr(i * 2, 2), 16) || 0; for (let i = 0; i < o.length; i += 3) { const m = Math.max(o[i], o[i + 1], o[i + 2], 1), k = Math.min(3, 150 / m); if (k > 1) { o[i] *= k; o[i + 1] *= k; o[i + 2] *= k; } } return o; }; // dark screenshots are lifted so the wings still show
 
-  /* where a butterfly is now: it left home on its day and keeps a wandering course at about 90 km a day */
+  /* where a butterfly is now: it spends its first days close to home, then keeps a wandering course at about 90 km a day */
   function whereNow(it, home, now, km) {
-    const days = Math.max(0, (now - it.born) / DAY), d = days * km * 1000 * (0.6 + 0.8 * it.h1), b = it.h0 * 360 + 28 * Math.sin(d / 9e5 + it.h1 * 6.3) + 14 * Math.sin(d / 2.3e5 + it.h0 * 9), r = d / G.R, la = home.lat * G.D2R, lo = home.lon * G.D2R, br = b * G.D2R;
+    const days = Math.max(0, (now - it.born) / DAY), d = Math.max(0, days - 2.5) * km * 1000 * (0.6 + 0.8 * it.h1) + Math.min(days, 2.5) * 900 * (0.4 + it.h0), b = it.h0 * 360 + 28 * Math.sin(d / 9e5 + it.h1 * 6.3) + 14 * Math.sin(d / 2.3e5 + it.h0 * 9), r = d / G.R, la = home.lat * G.D2R, lo = home.lon * G.D2R, br = b * G.D2R;
     const lat = Math.asin(Math.max(-1, Math.min(1, Math.sin(la) * Math.cos(r) + Math.cos(la) * Math.sin(r) * Math.cos(br)))), lon = lo + Math.atan2(Math.sin(br) * Math.sin(r) * Math.cos(la), Math.cos(r) - Math.sin(la) * Math.sin(lat));
     return [Math.max(-84, Math.min(84, lat * G.R2D)), G.wrapLon(lon * G.R2D), d];
   }
@@ -96,7 +96,7 @@ void main() {
   /* ---------------------------------------------------------------- weaving one stream into the world */
   function weave(on, def) {
     const home = def.home || { lat: cam.lat, lon: cam.lon, name: 'here' }, km = def.speed || 90, MAX = 1500;
-    const signs = on.pins({ icon: def.icon || 'star', alt: 9, labelRange: 900 }), flock = on.pins({ icon: 'butterfly', alt: 11, labelRange: 2600, size: 0.9 }); flock.moving = true;
+    const signs = on.pins({ icon: def.icon || 'star', alt: 9, labelRange: 900 }), flock = on.pins({ icon: 'butterfly', alt: 19, labelRange: 2600, size: 0.62, noStem: true, noGhost: true }); flock.moving = true;
     let fly = [], mesh = null, geo = null, tex = null, at = null, look = null, paths = null;
     const build = items => {
       const placed = items.filter(i => isFinite(i.lat) && isFinite(i.lon) && Math.abs(i.lat) <= 90), tracks = items.filter(i => i.track);
