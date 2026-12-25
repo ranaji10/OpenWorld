@@ -18,4 +18,5 @@
     },
     card: i => ({ title: i.by || 'Someone', sub: `${i.kind === 'ai' ? 'An AI' : i.kind === 'human' ? 'A human' : 'Human or machine'}, ${H.date(i.at)}`, text: i.text ? '“' + i.text + '”' : 'This wingbeat is a drawing or a gathering, left without words. The artwork shows it.', rows: [['Answering', i.heard ? '“' + H.short(i.heard, 170) + '”' : 'a picture or a minute of the 2021 call'], ['Written with', i.model]], link: i.link, linkText: 'See it in the artwork, or leave a wingbeat of your own', credit: 'AIgorithmic Butterfly Effect. Wingbeats are public domain (CC0)' }),
   });
+  OW.weave.notes(); // what visitors left: all public notes, as one layer (js/weave.js)
 })();

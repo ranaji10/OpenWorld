@@ -46,13 +46,22 @@
     for (const e of [...all(x, 'entry'), ...all(x, 'item')]) { const l = all(e, 'link')[0], g = geo(e), m = all(e, 'enclosure')[0] || all(e, 'media:thumbnail')[0] || all(e, 'media:content')[0]; out.push({ id: one(e, 'id', 'guid') || 'e' + out.length, title: H.plain(one(e, 'title') || ''), text: H.plain(one(e, 'summary', 'content', 'description', 'content:encoded') || ''), by: one(e, 'name', 'dc:creator', 'author'), at: one(e, 'published', 'updated', 'pubDate', 'dc:date'), link: l && (l.getAttribute('href') || l.textContent.trim()), img: m && /image|jpe?g|png|webp/i.test(`${m.getAttribute('type')} ${m.getAttribute('url')}`) ? m.getAttribute('url') : undefined, lat: g[0], lon: g[1] }); }
     return out;
   }
+  /* Plain words. A list (lines that begin with a dash or a number, or a column of short lines) is as many things as it has
+     lines. Anything else is one text: a letter, a report, a poem. It stays whole, and takes its name from its first line. */
+  function prose(t) {
+    const lines = t.split(/\n/).map(s => s.trim()).filter(Boolean), mark = /^(?:[-*•–·]|\d{1,3}[.)])\s+/, listed = lines.filter(s => mark.test(s)).length;
+    const column = lines.length >= 4 && !/\n\s*\n/.test(t) && lines.every(s => s.length <= 90) && lines.filter(s => /[.!?:;,]$/.test(s)).length < lines.length * 0.4;
+    if (lines.length >= 3 && (listed >= lines.length * 0.7 || column)) return lines.map((s, i) => ({ id: 'l' + i, text: s.replace(mark, '') }));
+    const head = lines[0] || '', title = H.short(head.replace(/^#+\s*/, '').replace(/[*_`]/g, ''), 80), body = /^#+\s/.test(head) || (head.length <= 80 && lines.length > 1 && !/[.!?]$/.test(head)) ? t.slice(t.indexOf(head) + head.length).trim() : t;
+    return [{ id: 'doc' + Math.round(hash(t) * 1e9).toString(36), title: body === t ? '' : title, text: body.replace(/^#+\s*/gm, '').replace(/\n{3,}/g, '\n\n'), doc: true }];
+  }
   /* any text -> items */
   function read(t) {
     t = String(t).replace(/^\uFEFF/, '').trim(); let l;
     if (t[0] === '{' || t[0] === '[') { const j = JSON.parse(t); l = Array.isArray(j) ? j : j.items || j.features || j.wingbeats || j.entries || j.results || j.data || j.records || j.posts || Object.values(j).find(Array.isArray) || [j]; l = (Array.isArray(l) ? l : [l]).map(fromObject); }
     else if (t[0] === '<') l = xml(t);
     else if (/[,;\t]/.test(t.split('\n')[0]) && t.split('\n').length > 1) l = csv(t).map(fromObject);
-    else l = t.split(/\n+/).filter(s => s.trim()).map((s, i) => ({ id: 'l' + i, text: s.trim() }));
+    else l = prose(t);
     const seen = new Set(); return l.filter(i => i && (i.text || i.title || i.track || i.img) && !seen.has(i.id) && seen.add(i.id)).slice(0, 4000);
   }
 
@@ -94,54 +103,112 @@ void main() {
     const lat = Math.asin(Math.max(-1, Math.min(1, Math.sin(la) * Math.cos(r) + Math.cos(la) * Math.sin(r) * Math.cos(br)))), lon = lo + Math.atan2(Math.sin(br) * Math.sin(r) * Math.cos(la), Math.cos(r) - Math.sin(la) * Math.sin(lat));
     return [Math.max(-84, Math.min(84, lat * G.R2D)), G.wrapLon(lon * G.R2D), d];
   }
-  const plainCard = it => ({ img: it.img, title: it.title || H.short(it.text, 60) || 'Untitled', sub: [it.by, H.date(it.at)].filter(Boolean).join(', '), text: it.title ? H.short(it.text, 700) : H.short(it.text, 700).length > 60 ? H.short(it.text, 700) : '', link: /^https?:/.test(it.link || '') ? it.link : '', linkText: 'Open where it came from', credit: it.credit });
 
-  /* ---------------------------------------------------------------- weaving one stream into the world */
+  /* ---------------------------------------------------------------- weaving one stream into the world
+     Every thing is shown as what it is:
+       a thing with a place     a sign where it belongs; a note somebody left is a page standing there
+       a track                  a line on the ground
+       a text                   one page you can walk up to and read, where it was woven in
+       pictures without a place an exhibition: boards in a ring where they were woven in
+       anything else            a butterfly (see above)
+     Whoever wove the stream in can ask for another form (the control "Shown as"). Signs, pages and butterflies take
+     part in the crowd (js/crowd.js): the picture only ever holds so many, and what you have not seen comes first. */
+  const FORMS = [['auto', 'as fits each thing'], ['fly', 'butterflies that travel'], ['signs', 'signs standing where it was woven in'], ['boards', 'an exhibition of its pictures'], ['pages', 'pages you can walk up to and read']];
+  const placedOk = i => isFinite(i.lat) && isFinite(i.lon) && Math.abs(i.lat) <= 90 && i.lat !== null && i.lon !== null;
+  /* the k-th place in rings round a spot, and the way it faces (outwards); gap: metres between neighbours */
+  const slot = (home, k, gap, r0 = 9) => { let r = r0, n = Math.max(6, Math.floor((6.283 * r) / gap)); while (k >= n) { k -= n; r += Math.max(5, gap * 1.3); n = Math.floor((6.283 * r) / gap); } const a = (k / n) * 360 + (r * 7) % 40, p = G.dest(home.lat, home.lon, a, r); return { lat: p[0], lon: p[1], azimuth: a }; };
+  /* a text as a page: paper, its first lines in the lettering of the site, and who left it */
+  const wrap = (cx, text, width, max) => { const out = []; for (const para of String(text).split(/\n+/)) { let line = ''; for (const w of para.split(/\s+/)) { const t = line ? line + ' ' + w : w; if (cx.measureText(t).width > width && line) { out.push(line); line = w; if (out.length >= max) return out; } else line = t; } if (line) out.push(line); if (out.length >= max) return out; } return out; };
+  function page(it, small) {
+    const W0 = 512, H0 = small ? 400 : 704, cv = document.createElement('canvas'), cx = cv.getContext('2d'); cv.width = W0; cv.height = H0;
+    cx.fillStyle = '#efe6d4'; cx.fillRect(0, 0, W0, H0); cx.fillStyle = 'rgba(120, 96, 60, .09)'; for (let i = 0; i < 70; i++) cx.fillRect((hash(it.id + i) * W0) | 0, (hash(i + it.id) * H0) | 0, 2 + hash(it.id + 'w' + i) * 60, 1); // a little grain in the paper
+    cx.fillStyle = '#1b1917'; cx.textBaseline = 'top'; let y = 34;
+    const title = it.title && it.title !== it.text ? it.title : '', body = it.text || it.title || '';
+    if (title) { cx.font = '400 38px "Old Standard", Georgia, serif'; for (const l of wrap(cx, title, W0 - 76, 3)) { cx.fillText(l, 38, y); y += 44; } y += 10; }
+    cx.font = `500 ${small && body.length < 140 ? 30 : 23}px "Sofia Sans", "Segoe UI", sans-serif`; const lh = small && body.length < 140 ? 38 : 30, room = Math.floor((H0 - y - 64) / lh), lines = wrap(cx, body, W0 - 76, room + 1); if (lines.length > room) { lines.length = room; lines[room - 1] = lines[room - 1].replace(/\s*\S*$/, '') + ' …'; }
+    for (const l of lines) { cx.fillText(l, 38, y); y += lh; }
+    cx.font = 'italic 400 21px "Old Standard", Georgia, serif'; cx.fillStyle = 'rgba(27, 25, 23, .62)'; cx.fillText(H.short([it.by, H.date(it.at)].filter(Boolean).join(', '), 44), 38, H0 - 46);
+    return new Promise(res => cv.toBlob(b => res(b ? URL.createObjectURL(b) : null), 'image/jpeg', 0.86));
+  }
+  const plainCard = it => ({ img: it.img, title: it.title || H.short(it.text, 60) || 'Untitled', sub: [it.by, H.date(it.at)].filter(Boolean).join(', '), text: it.doc ? H.short(it.text, 9000) : it.title ? H.short(it.text, 700) : H.short(it.text, 700).length > 60 ? H.short(it.text, 700) : '', link: /^https?:/.test(it.link || '') ? it.link : '', linkText: 'Open where it came from', credit: it.credit });
+
   function weave(on, def) {
-    const home = def.home || { lat: cam.lat, lon: cam.lon, name: 'here' }, km = def.speed || 90, MAX = 1500;
-    const signs = on.pins({ icon: def.icon || 'star', alt: 9, labelRange: 900 }), flock = on.pins({ icon: 'butterfly', alt: 19, labelRange: 2600, size: 0.62, noStem: true, noGhost: true }); flock.moving = true;
-    let fly = [], mesh = null, geo = null, tex = null, at = null, look = null, paths = null;
+    const home = def.home || { lat: cam.lat, lon: cam.lon, name: 'here' }, km = def.speed || 90, MAX = 1500, WINGS = 56, own = !!def.own, who = def.who || def.id, key = i => def.id + '|' + i.id, card = i => (def.card || plainCard)(i);
+    const join = p => OW.crowd.join(p, { by: who, own, pulse: 10 });
+    const signs = join(on.pins({ icon: def.icon || 'star', alt: 9, labelRange: 900, pulse: true })), flock = join(on.pins({ icon: 'butterfly', alt: 19, labelRange: 2600, size: 0.62, noStem: true, noGhost: true })); flock.moving = true;
+    const boards = on.boards({ width: 3.2, pole: 1.5 }), pages = on.boards({ width: 1.9, pole: 1.2 }), urls = new Map(); on.off(() => { for (const u of urls.values()) if (u && u.length) URL.revokeObjectURL(u); });
+    let fly = [], mesh = null, geo = null, tex = null, at = null, look = null, paths = null, stand = [], bills = [], shown = 0;
+    const tag = i => i.title || H.short(i.text, 44), sub = i => [i.by, H.date(i.at)].filter(Boolean).join(', ');
     const build = items => {
-      const placed = items.filter(i => isFinite(i.lat) && isFinite(i.lon) && Math.abs(i.lat) <= 90), tracks = items.filter(i => i.track);
+      const form = def.form || on.get('form') || 'auto', notes = def.kind === 'marks', placed = items.filter(placedOk), tracks = items.filter(i => i.track), loose = items.filter(i => !placedOk(i) && !i.track);
+      const pics = loose.filter(i => i.img), texts = loose.filter(i => i.doc || (loose.length <= 3 && String(i.text || '').length > 280));
+      /* which loose things stand as pictures, which as pages, which as signs; the rest fly */
+      const asBoard = new Set(form === 'boards' || (form === 'auto' && pics.length >= 2 && pics.length >= loose.length * 0.6) ? pics : []), asPage = new Set(form === 'pages' ? loose.filter(i => !asBoard.has(i) && (i.text || i.title)) : form === 'auto' || form === 'boards' || form === 'signs' ? texts.filter(i => !asBoard.has(i)) : []);
+      const asSign = form === 'signs' ? loose.filter(i => !asBoard.has(i) && !asPage.has(i)) : [], flying = form === 'signs' ? [] : loose.filter(i => !asBoard.has(i) && !asPage.has(i));
       const before = new Map(fly.map(b => [b.id, b]));
-      fly = items.filter(i => !placed.includes(i) && !i.track).slice(-MAX).map((i, k, all) => { const t = Date.parse(i.at), o = before.get(i.id); return { ...i, born: isFinite(t) ? Math.min(t, Date.now()) : Date.now() - (all.length - k) * 3600000, h0: hash(i.id + '/a'), h1: hash(i.id + '/b'), up: o ? o.up : 0, roof: o ? o.roof : 0, tag: i.title || H.short(i.text, 44), sub: [i.by, H.date(i.at)].filter(Boolean).join(', ') }; }); // the words on its sign are worked out once, not twice a second
-      signs.set(placed.map(i => ({ lat: i.lat, lon: i.lon, title: i.title || H.short(i.text, 40), sub: [i.by, H.date(i.at)].filter(Boolean).join(', '), it: i, card: () => (def.card || plainCard)(i) })));
+      fly = flying.slice(-MAX).map((i, k, all) => { const t = Date.parse(i.at), o = before.get(i.id); return { ...i, born: isFinite(t) ? Math.min(t, Date.now()) : Date.now() - (all.length - k) * 3600000, h0: hash(i.id + '/a'), h1: hash(i.id + '/b'), up: o ? o.up : 0, roof: o ? o.roof : 0, tag: tag(i), sub: sub(i), key: key(i) }; }); // the words on its sign are worked out once, not twice a second
+      /* the ones whose wings are drawn: those you have not seen first, then the newest. The others are marks only, and wait their turn */
+      fly.forEach((b, k) => (b.k = k)); const rank = fly.slice().sort((a, b) => OW.seen.has(a.key) - OW.seen.has(b.key) || b.born - a.born); rank.forEach((b, r) => (b.rank = r));
+      /* what stands: signs at their own places, then pages and picture boards, at their own place or in rings round where the stream was woven in */
+      let np = 0, nb = 0; stand = []; bills = [];
+      const st = (i, o) => ({ lat: i.lat, lon: i.lon, title: tag(i) || 'Untitled', sub: sub(i), it: i, key: key(i), who: i.who, at: Date.parse(i.at) || 0, card: () => card(i), ...o });
+      for (const i of placed) { if (form === 'boards' && i.img) bills.push(st(i, { id: i.id, url: i.img, wide: true })); else if (notes || (form === 'pages' && (i.text || i.title))) { const s = st(i, { id: i.id, small: true }); bills.push(s); stand.push({ ...s, icon: 'note' }); } else stand.push(st(i)); }
+      for (const i of asPage) { const q = slot(home, np++, 3.1, 6), s = st(i, { ...q, id: i.id }); bills.push(s); stand.push({ ...s, icon: 'note' }); }
+      for (const i of [...asBoard].slice(0, 120)) bills.push(st(i, { ...slot(home, nb++, 4.6, np ? 14 : 9), id: i.id, url: i.img, wide: true }));
+      asSign.slice(-300).forEach((i, k) => stand.push(st(i, slot(home, k, 6, 10))));
+      if (nb) stand.push({ lat: home.lat, lon: home.lon, title: `${nb} picture${nb === 1 ? '' : 's'}: ${def.name}`, sub: 'An exhibition. Walk up to it', icon: 'photo', key: def.id + '|show', at: Date.now(), star: 0.2, card: () => ({ title: def.name, sub: `An exhibition of ${nb} picture${nb === 1 ? '' : 's'}`, text: 'The pictures stand in a ring here. Come down to the ground and walk among them.' }) });
+      signs.set(stand);
       if (paths) paths.off(); paths = null; if (tracks.length) { paths = on.drape({ kind: 'shapes', order: 55, glow: 0.3 }); paths.shapes(H.shapes(tracks.map(i => ({ geometry: { type: 'LineString', coordinates: i.track.map(p => [p[1], p[0]]) }, properties: {} })), () => ({ line: '#ffd23a', px: 3.4, m: 4, halo: 'rgba(20,20,30,.8)' }))); }
-      if (mesh) { OW.view.scene.remove(mesh); geo.dispose(); tex.dispose(); mesh = null; } if (!fly.length) return;
+      if (mesh) { OW.view.scene.remove(mesh); geo.dispose(); tex.dispose(); mesh = null; } near();
+      on.things = () => [...stand, ...bills.filter(r => !stand.some(s => s.key === r.key)), ...fly.filter(b => isFinite(b.lat)).map(b => ({ lat: b.lat, lon: b.lon, key: b.key, title: b.tag, card: () => card(b), flies: true, up: b.up }))];
+      if (!fly.length) return;
       const rows = Math.ceil(fly.length / COLS), px = new Uint8Array(COLS * FW * rows * FH * 4).fill(255);
       fly.forEach((b, i) => { const f = b.field && b.field.length >= FW * FH * 6 ? hexField(b.field) : field(b.id), cx = (i % COLS) * FW, cy = Math.floor(i / COLS) * FH; for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { const o = ((cy + y) * COLS * FW + cx + x) * 4, s = (y * FW + x) * 3; px[o] = f[s]; px[o + 1] = f[s + 1]; px[o + 2] = f[s + 2]; } b.cell = [i % COLS, Math.floor(i / COLS)]; });
       tex = new T.DataTexture(px, COLS * FW, rows * FH, T.RGBAFormat); tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
       geo = new T.InstancedBufferGeometry(); geo.setAttribute('position', wings.attributes.position); at = new T.InstancedBufferAttribute(new Float32Array(fly.length * 4), 4); at.setUsage(T.DynamicDrawUsage); look = new T.InstancedBufferAttribute(new Float32Array(fly.length * 4), 4); geo.setAttribute('iAt', at); geo.setAttribute('iLook', look); geo.instanceCount = 0;
       mesh = new T.Mesh(geo, OW.gfx.material({ vs: VS, fs: FS, side: T.DoubleSide, uniforms: { uTex: { value: tex }, uAtlas: { value: new T.Vector2(COLS, rows) } } })); mesh.frustumCulled = false; mesh.renderOrder = 9; OW.view.scene.add(mesh);
     };
+    /* pages and pictures are real boards, so only the nearest few stand at a time; a page is painted when it is first needed */
+    const near = () => {
+      const l = bills.map(r => [G.distance(cam.lat, cam.lon, r.lat, r.lon), r]).filter(a => a[0] < 700).sort((a, b) => a[0] - b[0]).slice(0, 26).map(a => a[1]), pg = [], bd = [];
+      for (const r of l) { if (r.wide) { bd.push(r); continue; } const u = urls.get(r.key); if (u === undefined) { urls.set(r.key, ''); page(r.it, r.small).then(v => { if (on.live) urls.set(r.key, v || null); else if (v) URL.revokeObjectURL(v); }); } else if (u) pg.push({ ...r, url: u }); }
+      boards.set(bd); pages.set(pg); shown = bd.length + pg.length;
+    };
     on.off(() => { if (mesh) { OW.view.scene.remove(mesh); geo.dispose(); tex.dispose(); } });
     /* every frame: the near ones as butterflies; twice a second: all of them as signs you can click from any height.
        Among houses they keep above the roofs: a few at a time, each looks for the highest roof just around it. */
-    let tick = 9, called = null, turn = 0, chase = null; const a = [0, 0, 0], AROUND = [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]];
+    let tick = 9, called = null, turn = 0, chase = null, slow = 0; const a = [0, 0, 0], AROUND = [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]];
     on.frame(dt => {
+      slow += dt; if (slow > 1) { slow = 0; if (bills.length) near(); }
       if (!fly.length) return; const now = Date.now(), here = on.get('where') === 'here'; let n = 0;
       if (chase && !cam.flight) { const want = 30 + chase.b.up; chase.calm = OW.world.stats && OW.world.stats.waiting ? 0 : chase.calm + dt; if ((chase.t += dt) > 20 || chase.calm > 2 || cam.mode !== 'fly') chase = null; else if (Math.abs(cam.agl - want) > 0.3) { cam.h += (cam.ground + want - cam.h) * Math.min(1, dt * 6); cam.agl = Math.max(0.5, cam.h - cam.ground); } }
       if (!here) called = null; else if (!called || (!cam.flight && G.distance(called[0], called[1], cam.lat, cam.lon) > 320 + cam.agl)) called = [cam.lat, cam.lon]; // called butterflies catch up when you move on
-      for (const b of fly) { if (called) { const r = 25 + 260 * Math.sqrt(b.h1), q = G.offset(called[0], called[1], Math.cos(b.h0 * 6.283) * r, Math.sin(b.h0 * 6.283) * r); b.lat = q[0]; b.lon = q[1]; b.far = 0; } else [b.lat, b.lon, b.far] = whereNow(b, home, now, km);
-        if (Math.abs(b.lat - cam.lat) < 0.08 && Math.abs(G.wrapLon(b.lon - cam.lon)) < 0.08 / Math.max(0.1, Math.cos(cam.lat * G.D2R)) && cam.agl < 6000) { const g = OW.world.heightAt(b.lat, b.lon); if (g !== null) b.g = g; b.up += (b.roof - b.up) * Math.min(1, dt * 1.2); OW.frame.toWorld(b.lat, b.lon, (b.g ?? cam.ground) + b.up + 5 + 9 * b.h1, a); const o = n * 4, A = at.array, K = look.array; A[o] = a[0]; A[o + 1] = a[1]; A[o + 2] = a[2]; A[o + 3] = 0.8 + 0.5 * b.h0; K[o] = b.cell[0]; K[o + 1] = b.cell[1]; K[o + 2] = b.h0; K[o + 3] = 0; n++; } }
+      for (const b of fly) { if (called && b.rank < WINGS) { const r = 25 + 200 * Math.sqrt(b.h1), q = G.offset(called[0], called[1], Math.cos(b.h0 * 6.283) * r, Math.sin(b.h0 * 6.283) * r); b.lat = q[0]; b.lon = q[1]; b.far = 0; } else [b.lat, b.lon, b.far] = whereNow(b, home, now, km); // only so many answer the call: a whole stream round your head would be a cloud
+        if (n < WINGS * 2 && (b.rank < WINGS || !called) && Math.abs(b.lat - cam.lat) < 0.08 && Math.abs(G.wrapLon(b.lon - cam.lon)) < 0.08 / Math.max(0.1, Math.cos(cam.lat * G.D2R)) && cam.agl < 6000) { const g = OW.world.heightAt(b.lat, b.lon); if (g !== null) b.g = g; b.up += (b.roof - b.up) * Math.min(1, dt * 1.2); OW.frame.toWorld(b.lat, b.lon, (b.g ?? cam.ground) + b.up + 5 + 9 * b.h1, a); const o = n * 4, A = at.array, K = look.array; A[o] = a[0]; A[o + 1] = a[1]; A[o + 2] = a[2]; A[o + 3] = 0.8 + 0.5 * b.h0; K[o] = b.cell[0]; K[o + 1] = b.cell[1]; K[o + 2] = b.h0; K[o + 3] = 0; n++; } }
       geo.instanceCount = n; at.needsUpdate = look.needsUpdate = true; tick += dt; if (tick < 0.5) return; tick = 0;
       turn = (turn + 1) % 5; if (cam.agl < 3000) fly.forEach((b, i) => { if (i % 5 !== turn || b.g == null || Math.abs(b.lat - cam.lat) > 0.012 || Math.abs(G.wrapLon(b.lon - cam.lon)) > 0.02) return; let top = b.g; for (const [de, dn] of AROUND) { const q = de || dn ? G.offset(b.lat, b.lon, de, dn) : [b.lat, b.lon], r = OW.world.buildingAt(q[0], q[1]); if (r && r.top > top) top = r.top; } b.roof = Math.min(150, top - b.g); });
-      flock.set(fly.map(b => ({ lat: b.lat, lon: b.lon, alt: 19 + b.up, title: b.tag, sub: b.sub, star: 0.15, card: () => { const c = (def.card || plainCard)(b), far = b.far > 2000 ? `${Math.round(b.far / 1000).toLocaleString('en')} km from ${home.name || 'home'}, after ${Math.max(1, Math.round((Date.now() - b.born) / DAY))} days on the wing` : ''; return { ...c, rows: [...(c.rows || []), ['Travelled', far]] }; } })));
-      const near = fly.map(b => [G.distance(cam.lat, cam.lon, b.lat, b.lon), b]).sort((p, q) => p[0] - q[0])[0], dir = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(G.bearing(cam.lat, cam.lon, near[1].lat, near[1].lon) / 45) % 8], k = signs.items.length;
-      on.nearest = near[1]; on.say(`${fly.length.toLocaleString('en')} butterfl${fly.length === 1 ? 'y' : 'ies'}${k ? ` and ${k.toLocaleString('en')} sign${k === 1 ? '' : 's'}` : ''}. The nearest is ${near[0] < 1500 ? 'right here' : `${near[0] < 20000 ? (near[0] / 1000).toFixed(1) : Math.round(near[0] / 1000).toLocaleString('en')} km to the ${dir}`}`);
+      flock.set(OW.crowd.dress(flock, fly.map(b => ({ lat: b.lat, lon: b.lon, alt: 19 + b.up, title: b.tag, sub: b.sub, star: 0.15, key: b.key, at: b.born, card: () => { const c = card(b), far = b.far > 2000 ? `${Math.round(b.far / 1000).toLocaleString('en')} km from ${home.name || 'home'}, after ${Math.max(1, Math.round((Date.now() - b.born) / DAY))} days on the wing` : ''; return { ...c, rows: [...(c.rows || []), ['Travelled', far]] }; } }))));
+      const near1 = fly.map(b => [G.distance(cam.lat, cam.lon, b.lat, b.lon), b]).sort((p, q) => p[0] - q[0])[0]; on.nearest = near1[1]; on.nearD = near1[0];
     });
+    /* what the row of this stream says: how much there is of each kind, and how much of it is new to you */
+    let said = 9; on.frame(dt => { said += dt; if (said < 1) return; said = 0; if (!on.things) return;
+      const k = stand.filter(s => s.icon !== 'note' && !/\|show$/.test(s.key)).length, pg = bills.filter(r => !r.wide).length, bd = bills.filter(r => r.wide).length, parts = [[fly.length, 'butterfly', 'butterflies'], [k, 'sign'], [pg, 'page'], [bd, 'picture']].filter(p => p[0]).map(p => `${p[0].toLocaleString('en')} ${p[0] === 1 ? p[1] : p[2] || p[1] + 's'}`);
+      if (!parts.length) return; const fresh = [...stand, ...fly].filter(s => !OW.seen.has(s.key)).length; let where = '';
+      if (fly.length && on.nearest) { const d = on.nearD, dir = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(G.bearing(cam.lat, cam.lon, on.nearest.lat, on.nearest.lon) / 45) % 8]; where = `. The nearest butterfly is ${d < 1500 ? 'right here' : `${d < 20000 ? (d / 1000).toFixed(1) : Math.round(d / 1000).toLocaleString('en')} km to the ${dir}`}`; }
+      on.say(parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + (fresh ? `, ${fresh === stand.length + fly.length ? 'all' : fresh.toLocaleString('en')} new to you` : '') + where); });
     /* The nearest one: stop a little short of it and face it, because from straight above it is out of sight.
        At the far end of a flight the ground is often still coarse and can be hundreds of metres out, so the
        height is held over the ground as it comes into focus, until that is done or you touch anything. */
     const letGo = () => { chase = null; }, TOUCH = ['pointerdown', 'wheel', 'keydown', 'touchstart'];
     for (const e of TOUCH) addEventListener(e, letGo, true); on.off(() => { for (const e of TOUCH) removeEventListener(e, letGo, true); });
-    on.onChange((k, v) => { if (k === 'newest' && signs.items.length) { const s = signs.items.map(q => [Date.parse(q.it.at) || 0, q]).sort((a, b) => b[0] - a[0])[0][1]; return OW.go({ lat: s.lat, lon: s.lon, agl: 260, pitch: -32 }); } if (k !== 'near' || !on.nearest) return; const b = on.nearest, back = G.distance(cam.lat, cam.lon, b.lat, b.lon) > 5 ? G.bearing(b.lat, b.lon, cam.lat, cam.lon) : cam.heading + 180, q = G.offset(b.lat, b.lon, Math.sin(back * G.D2R) * 60, Math.cos(back * G.D2R) * 60); OW.go({ lat: q[0], lon: q[1], agl: 30 + b.up, heading: (back + 180) % 360, pitch: -17 }); chase = { b, t: 0, calm: 0 }; });
-    on.every(def.every || 1800, async () => { const items = await def.load(on); build(items); if (!fly.length) on.count(signs.items.length, 'thing set down where it belongs', 'things set down where they belong'); });
+    let last = null;
+    on.onChange((k, v) => { if (k === 'form') { if (last) build(last); return; } if (k === 'newest' && stand.length) { const s = stand.map(q => [q.at || 0, q]).sort((a, b) => b[0] - a[0])[0][1]; return OW.go({ lat: s.lat, lon: s.lon, agl: 260, pitch: -32 }); } if (k !== 'near' || !on.nearest) return; const b = on.nearest, back = G.distance(cam.lat, cam.lon, b.lat, b.lon) > 5 ? G.bearing(b.lat, b.lon, cam.lat, cam.lon) : cam.heading + 180, q = G.offset(b.lat, b.lon, Math.sin(back * G.D2R) * 60, Math.cos(back * G.D2R) * 60); OW.go({ lat: q[0], lon: q[1], agl: 30 + b.up, heading: (back + 180) % 360, pitch: -17 }); chase = { b, t: 0, calm: 0 }; });
+    on.every(def.every || 1800, async () => { last = await def.load(on); build(last); if (!last.length) on.say('Nothing in it yet', 'none'); });
   }
   const CONTROLS = () => [{ id: 'where', type: 'choice', label: 'The butterflies', value: 'far', options: [['far', 'are wherever their journey has taken them'], ['here', 'come to me']] }, { id: 'near', type: 'button', label: 'Take me to the nearest one', stop: 'Take me to the nearest one' }];
   OW.group({ id: 'streams', name: 'Streams woven in', color: '#f0c690', mark: 'learn', last: true, foot: () => foot() }); // last: it stands at the end of the list of layers
   OW.stream = def => { const d = { group: 'streams', quiet: true, licence: 'as given by its source', ...def, controls: [...(def.controls || []), ...(def.placed ? [{ id: 'newest', type: 'button', label: 'Take me to the newest one', stop: 'Take me to the newest one' }] : CONTROLS().map(c => (c.id === 'where' && def.where ? { ...c, value: def.where } : c)))], load: def.load || (async on => read(await on.text(def.url, { keep: 300 }))), start(on) { weave(on, d); } }; OW.layer(d); return d; };
-  OW.weave = { read, field, hash };
+  OW.weave = { read, field, hash, FORMS };
 
 
   /* ---------------------------------------------------------------- ways to weave something in
@@ -204,13 +271,21 @@ void main() {
       load: async (on, r) => read(await on.text(r, { keep: 300 })) },
     { id: 'marks', name: 'A note, left right here', hint: 'A few words set down at the spot you are looking at', write: true, icon: 'pin', placed: true, from: 'You', title: () => 'Notes I left', link: () => '#',
       load: async (on, r, s) => (s.items || []).map(i => ({ ...i })) },
-    { id: 'file', name: 'A file from this computer', hint: 'A walk you recorded, a table, a list of notes. Also the copy of your own data that Instagram, Facebook, TikTok, LinkedIn and Spotify hand out on request', pick: true, icon: 'star', from: 'Your own file', title: () => 'My file', link: () => '#',
+    { id: 'file', name: 'A file from this computer', hint: 'A walk you recorded, a table, a list, a text. Also the copy of your own data that Instagram, Facebook, TikTok, LinkedIn and Spotify hand out on request', pick: true, icon: 'star', from: 'Your own file', title: () => 'My file', link: () => '#',
       load: async (on, r, s) => read(s.text || '') },
   ];
   const WAY = Object.fromEntries(WAYS.map(w => [w.id, w]));
   const tidy = l => { const seen = new Set(); return (l || []).filter(i => i && (i.text || i.title || i.track || i.img) && !seen.has(i.id) && seen.add(i.id)).slice(0, 4000); };
   const settle = (w, l) => (w.placed ? l.filter(i => isFinite(i.lat) && isFinite(i.lon) && Math.abs(i.lat) <= 90 && (i.lat || i.lon)) : l);
   const from = (w, ref) => (w.from === null ? new URL(ref).hostname : w.from);
+
+  /* A wish in plain words -> how a stream is shown. Nothing clever: it listens for a few words, in English and a little Czech.
+     With an AI connected (js/guide.js) a wish it does not understand is passed on to that. */
+  const WISH = [['boards', /exhibit|galler|picture|photo|image|board|frame|poster|výstav|obraz|fotk/i, 'an exhibition of its pictures'], ['pages', /\bpage|letter|\bread|\btext|document|sheet|paper|dopis|strán|číst/i, 'pages you can walk up to and read'], ['signs', /\bsign|\bpin|marker|\bstand|\bstay|fixed|\bstill\b|in a (ring|circle)|značk|cedul/i, 'signs standing where it was woven in'], ['fly', /butterfl|\bfly|flying|travel|wander|motýl|letí/i, 'butterflies that travel']];
+  function wish(text) {
+    const t = String(text || ''), f = WISH.find(w => w[1].test(t)), where = /come to me|around me|follow me|with me|near me|ke mně|kolem mě/i.test(t) ? 'here' : null, vis = /\bpublic|every(one|body)|all (to )?see|veřejn/i.test(t) ? 'all' : /\bprivate|only me|just me|soukrom/i.test(t) ? 'me' : null;
+    return { form: f ? f[0] : null, where, vis, said: [f && f[2], where && 'the butterflies come to you', vis === 'all' && 'open to every visitor', vis === 'me' && 'yours alone'].filter(Boolean).join(', ') };
+  }
 
   /* ---------------------------------------------------------------- what people wove in
      Whoever is signed in can weave (js/me.js). A stream is kept on the shelf of their account, private (they alone
@@ -224,45 +299,49 @@ void main() {
   const here = () => ({ lat: +cam.lat.toFixed(5), lon: +cam.lon.toFixed(5), name: OW.here.city || OW.here.country || 'where it was let go' });
   const show = d => { if (OW.ui && OW.ui.addLayer) OW.ui.addLayer(d); return d; };
   const drop = id => { L.turnOff(id); const d = L.byId.get(id); if (d) { L.byId.delete(id); L.list.splice(L.list.indexOf(d), 1); } mem.delete(id); if (OW.ui && OW.ui.dropLayer) OW.ui.dropLayer(id); };
+  const FORM = v => ({ id: 'form', type: 'choice', label: 'Shown as', value: FORMS.some(f => f[0] === v) ? v : 'auto', options: FORMS }), AMBIENT = {}, ambient = new Map(); // ambient: the public notes of other people, which all stand in the world as one layer
   const VIS = [['me', 'only me'], ['all', 'every visitor']], FORGET = { id: 'forget', type: 'button', label: 'Take this stream out again', stop: 'Take this stream out again' };
   /* a stream from the shelf: your own, with the means to change it, or a public one of somebody else */
   const shelf = s => { const w = WAY[s.kind]; if (!w || w.pick || typeof s.ref !== 'string' || typeof s.name !== 'string') return null; let ref = s.ref; try { if (w.norm) ref = w.norm(s.ref); } catch (e) { return null; } // whatever is written on the shelf is read with the same care as what somebody types
-    const id = 'w' + s.id, own = !!me.user && s.owner === me.user.uid, who = H.short(s.by || 'a visitor', 40), src = w.write ? (own ? 'You' : who) : from(w, ref); docs.set(id, s);
-    return OW.stream({ id, name: w.write && !own ? 'Notes by ' + who : H.short(s.name, 60), own, kind: w.id, ref, icon: w.icon, placed: w.placed, home: s.home && isFinite(s.home.lat) && isFinite(s.home.lon) ? { lat: +s.home.lat, lon: +s.home.lon, name: H.short(s.home.name || '', 40) } : undefined, where: own ? 'here' : undefined, source: [src, w.link(ref)], licence: w.write ? (own ? 'yours' : 'theirs') : 'as its source gives it',
+    const id = 'w' + s.id, own = !!me.user && s.owner === me.user.uid, who = H.short(s.by || 'a visitor', 40), src = w.write ? (own ? 'You' : who) : from(w, ref), form = (s.home || {}).form; docs.set(id, s);
+    if (w.write && !own) { ambient.set(s.id, s); return AMBIENT; }
+    return OW.stream({ id, name: H.short(s.name, 60), own, who: s.owner, form: own ? undefined : form, kind: w.id, ref, icon: w.icon, placed: w.placed, home: s.home && isFinite(s.home.lat) && isFinite(s.home.lon) ? { lat: +s.home.lat, lon: +s.home.lon, name: H.short(s.home.name || '', 40) } : undefined, where: own ? 'here' : undefined, source: [src, w.link(ref)], licence: w.write ? (own ? 'yours' : 'theirs') : 'as its source gives it',
       about: (w.write ? (own ? 'Notes you set down in the world.' : 'Notes set down in the world.') : `${w.name}: ${w.title(ref)}. Your browser reads it from ${src}.`) + (own ? '' : ` Woven in by ${who}.`),
       tag: own ? () => (cur(id).public ? 'public' : 'private') : () => 'by ' + H.short(who, 18), shared: () => !!cur(id).public, load: async on => settle(w, tidy(await w.load(on, ref, cur(id)))),
-      controls: own ? [{ id: 'vis', type: 'choice', label: 'Who may see it', value: s.public ? 'all' : 'me', options: VIS }, FORGET] : [{ id: 'report', type: 'button', label: 'Something wrong with it? Tell the keeper', stop: 'Something wrong with it? Tell the keeper' }] }); };
+      controls: own ? [...(w.write ? [] : [FORM(form)]), { id: 'vis', type: 'choice', label: 'Who may see it', value: s.public ? 'all' : 'me', options: VIS }, FORGET] : [{ id: 'report', type: 'button', label: 'Something wrong with it? Tell the keeper', stop: 'Something wrong with it? Tell the keeper' }] }); };
   /* a stream that lives in this browser only: a file, or one from before there were accounts */
   const mine = s => { const w = WAY[s.kind] || WAY.feed, src = from(w, s.ref); return OW.stream({ id: s.id, name: s.name, own: true, kind: w.id, ref: s.ref, icon: w.icon, placed: w.placed, home: s.home, where: 'here', source: [src, w.link(s.ref)], licence: w.travels ? 'as its source gives it' : 'yours',
-    about: w.pick ? 'Your file. It is kept in this browser only and sent nowhere.' : `${w.name}${w.travels ? ': ' + w.title(s.ref) : ''}. Kept in this browser only.`, tag: () => 'this browser', shared: () => false, load: async on => settle(w, tidy(await w.load(on, s.ref, cur(s.id)))), controls: [FORGET] }); };
+    about: w.pick ? 'Your file. It is kept in this browser only and sent nowhere.' : `${w.name}${w.travels ? ': ' + w.title(s.ref) : ''}. Kept in this browser only.`, tag: () => 'this browser', shared: () => false, load: async on => settle(w, tidy(await w.load(on, s.ref, cur(s.id)))), controls: [FORM(s.form), FORGET] }); };
   /* a stream the world itself offers to every visitor: one line in layers/streams.js */
   const listed = o => { const w = WAY[o.kind]; if (!w || !w.travels) return null; const ref = w.norm(o.ref); return OW.stream({ id: o.id || 'l' + Math.round(hash(w.id + '/' + ref) * 1e9).toString(36), name: o.name || w.title(ref), kind: w.id, ref, icon: w.icon, placed: w.placed, home: o.home, where: o.where, go: o.go, source: [from(w, ref), w.link(ref)], licence: o.licence || 'as its source gives it', about: o.about || `${w.name}: ${w.title(ref)}.`, load: async on => settle(w, tidy(await w.load(on, ref, {}))) }); };
 
   /* the shelf is read when the page opens (the public streams, for everybody) and whenever somebody signs in or out */
   const asked = new Set((((/[#&]on=([\w,-]*)/.exec(location.hash)) || [])[1] || '').split(',')), whenUp = fn => { if (OW.view && OW.view.settled) fn(); else setTimeout(() => whenUp(fn), 600); }; // a public stream named in an address is switched on once the shelf has answered
-  const put = s => { const id = 'w' + s.id, was = L.running.has(id); if (L.byId.has(id)) drop(id); const d = shelf(s); if (!d) { docs.delete(id); return null; } show(d); if (was || asked.delete(id)) whenUp(() => L.turnOn(id)); return d; };
+  let again = 0; const renote = () => { clearTimeout(again); again = setTimeout(() => { if (L.running.has('notes')) { L.turnOff('notes'); L.turnOn('notes'); } }, 400); }; // the notes of other people have changed: set them down afresh
+  const put = s => { const id = 'w' + s.id, was = L.running.has(id); if (L.byId.has(id)) drop(id); if (ambient.delete(s.id)) renote(); const d = shelf(s); if (d === AMBIENT) { renote(); return null; } if (!d) { docs.delete(id); return null; } show(d); if (was || asked.delete(id)) whenUp(() => L.turnOn(id)); return d; };
   const old = (a, b) => (a.at || 0) - (b.at || 0);
   async function stock() { if (!me || !OW.firebase) return; try { for (const s of (await me.db.public()).sort(old)) if (!docs.has('w' + s.id)) put(s); } catch (e) { console.info('[streams] the public shelf did not answer:', e.message || e); } }
   let who = null;
   let footSay = () => {}; // the line under the button in the list of layers; set once that list is built
   if (me) me.watch(async u => { const now = u ? u.uid : null; if (now === who) return; who = now; footSay('', 'none');
-    for (const [id, s] of [...docs]) { if (s.public) put(s); else { drop(id); docs.delete(id); } } // what was private leaves with whoever signs out; what is public stays, as anybody's
+    for (const [id, s] of [...docs]) { if (s.public) put(s); else { drop(id); docs.delete(id); if (ambient.delete(s.id)) renote(); } } // what was private leaves with whoever signs out; what is public stays, as anybody's
     if (u) try { for (const s of (await me.db.mine()).sort(old)) put(s); } catch (e) { console.info('[streams] your shelf did not answer:', e.message || e); }
     if (OW.ui && OW.ui.who) OW.ui.who(); });
   const keep = s => { const { id, ...d } = s; return me.db.put(id, d); };
 
   /* weave one in. It is read first, so a wrong name is told at once and nothing empty is kept */
-  async function take(w, input, { vis = 'me', name: n0, text, item } = {}) {
+  async function take(w, input, { vis = 'me', name: n0, text, item, form, where } = {}) {
     if (!me || !me.user) throw new Error('say:Sign in first');
     const ref = w.norm ? w.norm(input || '') : '', probe = { signal: new AbortController().signal, json: (u, o) => OW.net.json(u, o), text: (u, o) => OW.net.text(u, o) };
     const twin = w.travels && [...docs].find(([, s]) => s.owner === me.user.uid && s.kind === w.id && s.ref === ref); if (twin) { L.turnOn(twin[0]); if (OW.ui && OW.ui.show) OW.ui.show(twin[0]); return 'That one is woven in already. It is switched on now'; }
-    const s = { id: w.pick ? 'my' + Math.round(hash(n0 + Date.now()) * 1e9).toString(36) : me.newId(), kind: w.id, ref, name: H.short(n0 || w.title(ref), 42), at: Date.now(), home: here() };
+    const s = { id: w.pick ? 'my' + Math.round(hash(n0 + Date.now()) * 1e9).toString(36) : me.newId(), kind: w.id, ref, name: H.short(n0 || w.title(ref), 42), at: Date.now(), home: here() }; if (form && form !== 'auto') { if (w.pick) s.form = form; else s.home.form = form; }
     if (w.pick) s.text = text; else Object.assign(s, { owner: me.user.uid, by: byName(), public: vis === 'all' }); if (w.write) s.items = [item];
     const items = settle(w, tidy(await w.load(probe, ref, s))); if (!items.length) throw new Error('empty');
     let d, kept = true; if (w.pick) { kept = text.length < 900000 && keepLocal([...local(), s]); if (!kept) mem.set(s.id, s); d = show(mine(s)); } else { await keep(s); d = put(s); }
+    if (where) for (const c of d.controls) if (c.id === 'where') c.value = where;
     L.turnOn(d.id); if (OW.ui && OW.ui.show) OW.ui.show(d.id);
     const p = !w.write && items.find(i => isFinite(i.lat) && isFinite(i.lon)); if (p) OW.go({ lat: p.lat, lon: p.lon, agl: 600, pitch: -35 });
-    return `${items.length.toLocaleString('en')} ${items.length === 1 ? 'thing' : 'things'} woven in` + (kept ? '' : '. Too big to keep: it will be gone when you close the page');
+    const one1 = items.length === 1 && items[0].doc; return (one1 ? 'One text woven in. It stands as a page where you were, for you to walk up to' : `${items.length.toLocaleString('en')} ${items.length === 1 ? 'thing' : 'things'} woven in`) + (kept ? '' : '. Too big to keep: it will be gone when you close the page');
   }
   /* a note, set down at the spot in the middle of the picture; from high up, right below you */
   const notes = () => (me && me.user ? [...docs].find(([, s]) => s.owner === me.user.uid && s.kind === 'marks') : null);
@@ -275,12 +354,14 @@ void main() {
   const forget = async id => { const s = docs.get(id); if (s) { try { await me.db.drop(s.id); } catch (e) { if (OW.ui) OW.ui.note(id, 'That could not be taken out just now. Try again in a moment', 'warn'); return; } docs.delete(id); } else keepLocal(local().filter(q => q.id !== id)); drop(id); footSay('', 'none'); };
   L.forget = forget;
   const see = async (id, v) => { const s = docs.get(id); if (!s) return; const was = s.public; s.public = v === 'all'; set(id, 'vis', v); if (OW.ui) OW.ui.row(id); try { await keep(s); } catch (e) { s.public = was; set(id, 'vis', was ? 'all' : 'me'); if (OW.ui) { OW.ui.row(id); OW.ui.note(id, 'That could not be saved. Try again in a moment', 'warn'); } } };
+  const reform = async (id, v) => { const s = docs.get(id); if (s) { const was = (s.home || {}).form; s.home = { ...(s.home || {}), form: v }; try { await keep(s); } catch (e) { s.home.form = was; if (OW.ui) OW.ui.note(id, 'That could not be saved. Try again in a moment', 'warn'); } return; } const l = local(), q = l.find(x => x.id === id); if (q) { q.form = v; keepLocal(l); } else if (mem.has(id)) mem.get(id).form = v; };
   const report = d => window.open('https://github.com/ranaji10/OpenWorld/issues/new?title=' + encodeURIComponent('About a stream: ' + d.name) + '&body=' + encodeURIComponent(`Something is wrong with this stream in Open World.\n\nIts name: ${d.name}\nIts switch: ${d.id}\nWhere it comes from: ${d.kind} ${d.ref}\n\nWhat is wrong with it:\n`), '_blank', 'noopener');
-  const set = L.set; L.set = (id, k, v) => { const d = L.byId.get(id); if (d && d.group === 'streams') { if (k === 'forget') return forget(id); if (k === 'vis') return see(id, v); if (k === 'report') return report(d); } set(id, k, v); };
+  const set = L.set; L.set = (id, k, v) => { const d = L.byId.get(id); if (d && d.group === 'streams') { if (k === 'forget') return forget(id); if (k === 'vis') return see(id, v); if (k === 'report') return report(d); if (k === 'form') { set(id, k, v); return reform(id, v); } } set(id, k, v); };
 
   /* ---------------------------------------------------------------- the loom: signing in, choosing a way, saying who may see it */
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }, esc = H.esc;
   const why = (e, w) => { const m = String((e && e.message) || e); return m.startsWith('say:') ? m.slice(4) : m === 'empty' ? (w.placed ? 'Nothing there that carries a place' : 'Nothing there that I can read as a list') : /signed-out/.test(m) ? 'You were signed out meanwhile. Sign in again and try once more' : /HTTP 4/.test(m) ? (w.url ? 'That address refused. Is it open to everyone?' : 'Nobody of that name there, or what they keep is not open to everyone') : w.url ? 'That address does not let other pages read it. Save the file and choose it instead' : w.pick ? 'I could not read that file as a feed, a list or a table' : 'That place did not answer. Try again in a moment'; };
+  const WISHBOX = '<label><span>Say how you would like it shown, if you like</span><input type="text" name="wish" maxlength="200" placeholder="as an exhibition of the pictures" autocomplete="off"></label><p class="fine" data-echo></p>';
   function loom(first) {
     const d = document.getElementById('loom'), box = document.getElementById('loomIn'), put1 = p => { box.replaceChildren(p); box.scrollTop = 0; }; footSay('', 'none'); // what the last weaving said is old news now
     const signin = next => {
@@ -295,16 +376,18 @@ void main() {
       const gone = p.querySelector('[data-a=gone]'); gone.onclick = async () => { if (!gone.dataset.sure) { gone.dataset.sure = 1; gone.textContent = 'yes, delete it all. This cannot be undone'; return; } say('Deleting', 'load'); try { for (const [id, s] of [...docs]) if (s.owner === me.user.uid) { await me.db.drop(s.id); docs.delete(id); drop(id); } await me.remove(); d.close(); } catch (e) { say('That did not go through. Sign in afresh and try again', 'warn'); } };
       put1(p);
     };
-    const all = () => put1(el('div', 'ways', '<p class="lead">Whatever has a public address can live in this world. What carries a place is set down there. Everything else becomes a butterfly that hatches where you stand and then travels.</p>'));
+    const all = () => put1(el('div', 'ways', '<p class="lead">Whatever has a public address can live in this world. What carries a place is set down there. A text becomes a page you can walk up to, pictures become an exhibition, and everything else becomes a butterfly that hatches where you stand and then travels.</p>'));
     const ways = () => { all(); const box2 = box.firstChild; for (const w of WAYS) { const b = el('button', 'way', `<b>${esc(w.name)}</b><i>${esc(w.hint)}</i>`); b.type = 'button'; b.onclick = () => one(w); box2.append(b); } box2.append(el('p', 'fine', 'Instagram, Facebook, TikTok, LinkedIn and Spotify let a page read what you posted there only after they have approved the page, and this one is not approved by any of them yet. They must hand you a copy of your own data when you ask, and the files in that copy can be woven in as <em>A file from this computer</em>.')); };
     const one = w => {
       const f = el('form', 'one'), have = w.write && notes(), who = w.pick ? '<p class="fine">A file is private: it stays in this browser and is sent nowhere. To show it to others, put it on the web and weave in its address.</p>' : have ? `<p class="fine">Your notes are ${have[1].public ? 'public: every visitor can read them' : 'private: only you see them'}. You change that where the stream is switched on and off.</p>` : `<fieldset><legend>Who may see it?</legend><label><input type="radio" name="vis" value="me" checked><span><b>Private</b>Only you, on any device you sign in on.</span></label><label><input type="radio" name="vis" value="all"><span><b>Public</b>Every visitor finds it in the list of streams, with your name beside it.</span></label><label class="as"><span>Your name beside it</span><input type="text" name="by" maxlength="40" value="${esc(byName())}" autocomplete="off"></label><p class="fine">You can change this at any time, where the stream is switched on and off.</p></fieldset>`;
-      f.innerHTML = `<button type="button" class="quiet">All the ways</button><h3>${esc(w.name)}</h3><p>${esc(w.hint)}.</p>` + (w.pick ? '<label class="act">Choose the file<input type="file" hidden accept=".json,.geojson,.csv,.tsv,.xml,.rss,.atom,.gpx,.txt,.md"></label>' : w.write ? '<label><span>What should it say?</span><textarea rows="3" maxlength="600" required></textarea></label><label><span>A link, if you like</span><input type="url" name="link" placeholder="https://" autocomplete="off"></label>' : `<label><span>${esc(w.ask)}</span><input type="${w.url ? 'url' : 'text'}" name="ref" placeholder="${esc(w.eg)}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>`) + who + '<p class="note" data-tone="none"></p>' + (w.pick ? '' : `<button type="submit" class="act">${w.write ? 'Set it down' : 'Weave it in'}</button>`);
+      f.innerHTML = `<button type="button" class="quiet">All the ways</button><h3>${esc(w.name)}</h3><p>${esc(w.hint)}.</p>` + (w.pick ? WISHBOX + '<label class="act">Choose the file<input type="file" hidden accept=".json,.geojson,.csv,.tsv,.xml,.rss,.atom,.gpx,.txt,.md,.markdown,.text"></label>' : w.write ? '<label><span>What should it say?</span><textarea rows="3" maxlength="600" required></textarea></label><label><span>A link, if you like</span><input type="url" name="link" placeholder="https://" autocomplete="off"></label>' : `<label><span>${esc(w.ask)}</span><input type="${w.url ? 'url' : 'text'}" name="ref" placeholder="${esc(w.eg)}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>` + WISHBOX) + who + '<p class="note" data-tone="none"></p>' + (w.pick ? '' : `<button type="submit" class="act">${w.write ? 'Set it down' : 'Weave it in'}</button>`);
       const say = (t, tone) => { const n = f.querySelector('.note'); n.textContent = t; n.dataset.tone = tone || ''; }, vis = () => (f.querySelector('input[name=vis]:checked') || {}).value || 'me', q = n => f.querySelector(`[name=${n}]`);
       const run = job => { const by = q('by'); if (by && by.value.trim()) try { localStorage.setItem(BY, by.value.trim()); } catch (e) { /* then the name Google gave */ } say(w.write ? 'Setting it down' : 'Reading', 'load'); f.inert = true; job().then(m => { f.inert = false; d.close(); footSay(m); }, e => { f.inert = false; say(why(e, w), 'warn'); const i = f.querySelector('textarea, input[name=ref]'); if (i) i.focus(); }); };
       f.querySelector('.quiet').onclick = ways;
-      f.onsubmit = e => { e.preventDefault(); const t = f.querySelector('textarea'); if (w.write) { if (!t.value.trim()) return say('Write a few words first', 'warn'); return run(() => leave(t.value, q('link').value, vis())); } run(() => take(w, q('ref').value, { vis: vis() })); };
-      if (w.pick) f.querySelector('input[type=file]').onchange = async e => { const x = e.target.files[0]; if (x) { const text = await x.text(); run(() => take(w, '', { name: x.name.replace(/\.\w+$/, ''), text })); } };
+      const wi = q('wish'), echo = f.querySelector('[data-echo]'); if (wi) wi.oninput = () => { const r = wish(wi.value); echo.textContent = r.said ? 'Understood: ' + r.said + '.' : wi.value.trim() ? (OW.ai && OW.ai.ready() ? 'I will ask the AI you connected what you mean.' : 'I listen for: exhibition, pages, signs, butterflies, come to me, public, private. Otherwise each thing is shown as fits it.') : ''; if (r.vis) { const b = f.querySelector(`input[name=vis][value=${r.vis}]`); if (b) b.checked = true; } };
+      const asked = async () => { const r = wi ? wish(wi.value) : {}; if (wi && wi.value.trim() && !r.form && OW.ai && OW.ai.ready()) try { Object.assign(r, await OW.ai.wish(wi.value)); } catch (e) { /* then as fits each thing */ } return r; };
+      f.onsubmit = e => { e.preventDefault(); const t = f.querySelector('textarea'); if (w.write) { if (!t.value.trim()) return say('Write a few words first', 'warn'); return run(() => leave(t.value, q('link').value, vis())); } run(async () => { const r = await asked(); return take(w, q('ref').value, { vis: r.vis || vis(), form: r.form, where: r.where }); }); };
+      if (w.pick) f.querySelector('input[type=file]').onchange = async e => { const x = e.target.files[0]; if (x) { const text = await x.text(); run(async () => { const r = await asked(); return take(w, '', { name: x.name.replace(/\.\w+$/, ''), text, form: r.form, where: r.where }); }); } };
       put1(f); const i = f.querySelector('textarea, input[name=ref]'); if (i) i.focus();
     };
     if (!d.open) d.showModal();
@@ -318,7 +401,30 @@ void main() {
     return f;
   }
 
+  /* What other people left: every public note stands in the world as part of one layer, without anybody having to look
+     for its writer in a list. The crowd keeps their number in check, and each can be reported from its own card. */
+  const tell = (name, id) => 'https://github.com/ranaji10/OpenWorld/issues/new?title=' + encodeURIComponent('About a note: ' + name) + '&body=' + encodeURIComponent(`Something is wrong with this note in Open World.\n\nIts number: ${id}\n\nWhat is wrong with it:\n`);
+  const notes0 = () => OW.stream({ id: 'notes', name: 'Notes people left', kind: 'marks', icon: 'note', placed: true, every: 900, about: 'A few words somebody set down at a spot, for whoever comes by. Each stands where it was left, as a page you can walk up to. Sign in and you can leave one of your own.', source: ['Visitors of Open World', 'https://github.com/ranaji10/OpenWorld#streams-weaving-your-own-things-in'], licence: 'theirs',
+    load: async () => { const out = []; for (const s of ambient.values()) for (const i of Array.isArray(s.items) ? s.items : []) if (i && typeof i.text === 'string') out.push({ id: s.id + '/' + i.id, text: H.short(i.text, 600), lat: +i.lat, lon: +i.lon, at: i.at, link: /^https:\/\/\S+$/.test(i.link || '') ? i.link : '', by: H.short(s.by || 'a visitor', 40), who: s.owner }); return settle(WAY.marks, tidy(out)); },
+    card: i => ({ title: H.short(i.text, 60), sub: [i.by, H.date(i.at)].filter(Boolean).join(', '), text: i.text.length > 60 ? i.text : '', link: i.link, linkText: 'The link left with it', more: ['Something wrong with it? Tell the keeper', tell(H.short(i.text, 40), i.id)] }) });
+
+  /* Take me to something I have not seen: first among what is switched on (other people's before your own, the nearest
+     first), then by switching on a stream nobody here has opened yet. Stops a little short of it and opens it. */
+  const tried = new Set(), stream = id => { const d = L.byId.get(id); return d && d.group === 'streams' ? d : null; };
+  const things = only => { const l = []; for (const [id, on] of L.running) { const d = stream(id); if (d && on.things && (!only || id === only)) for (const t of on.things()) l.push({ ...t, own: d.own }); } return l; };
+  const pick = l => { const f = OW.crowd.fresh(l); return f.find(t => !t.own) || f[0] || null; };
+  const news = () => OW.crowd.fresh(things()).length;
+  async function discover(say = () => {}) {
+    let t = pick(things());
+    if (!t) { const next = L.list.find(d => d.group === 'streams' && !d.own && !L.running.has(d.id) && !tried.has(d.id)); if (next) { tried.add(next.id); say('Opening ' + next.name); L.turnOn(next.id); for (let k = 0; k < 30 && !t && L.running.has(next.id); k++) { await OW.net.wait(400); t = pick(things(next.id)); } } }
+    if (!t) { say('Nothing here that you have not seen yet'); return false; }
+    const back = G.distance(cam.lat, cam.lon, t.lat, t.lon) > 5 ? G.bearing(t.lat, t.lon, cam.lat, cam.lon) : cam.heading + 180, q = G.dest(t.lat, t.lon, back, t.flies ? 60 : 24);
+    say(t.title ? H.short(t.title, 40) : 'On the way'); if (OW.ui) { OW.ui.card(null); OW.ui.touched = true; }
+    OW.controls.flyTo({ lat: q[0], lon: q[1], agl: t.flies ? 30 + (t.up || 0) : 7, heading: (back + 180) % 360, pitch: t.flies ? -17 : -4, done: () => { OW.seen.add(t.key); const c = t.card && t.card(); if (c && OW.ui) OW.ui.card(c); } });
+    return true;
+  }
+
   for (const s of local()) { try { mine(s); } catch (e) { /* a stream that no longer reads is left out */ } }
-  Object.assign(OW.weave, { WAYS, WAY, listed, loom, stock });
+  Object.assign(OW.weave, { WAYS, WAY, listed, loom, stock, notes: notes0, discover, news, wish });
   stock();
 })();
