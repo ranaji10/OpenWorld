@@ -25,9 +25,9 @@ A title comes first. Once the map behind it has unfolded, press **Enter**. You s
 | Page Up, Page Down | one floor up or down, inside a house |
 | P | show speed and detail numbers |
 
-The scale on the right jumps between street, rooftops, city, country and orbit, and shows how high you are. The line at the bottom is the day: bright where the sun is up at this place, dim where it is night. Slide along it to change the hour; **Now** brings back the present.
+The scale on the right jumps between street, rooftops, city, country and orbit, and shows how high you are. Each jump keeps the spot in the middle of the picture where it is, and the street stop sets you down on it, so going up to orbit and down again brings you back. Zooming out and in again does the same. The line at the bottom is the day: bright where the sun is up at this place, dim where it is night. Slide along it to change the hour; **Now** brings back the present.
 
-**Go to a place** takes any place, address or coordinates. Click into it and it offers eight places from around the world, different each time, each with an arrow that shows which way it lies from where you look, and **Where I am now**, which asks your browser for your position and tells nobody else.
+**Go to a place** takes any place, address or coordinates (latitude first, such as `50.10, 14.39`). Click into it and it offers eight places from around the world, different each time, each with an arrow that shows which way it lies from where you look, and **Where I am now**, which asks your browser for your position and tells nobody else.
 
 **Layers** opens the switches. They slide in from the left and out again.
 
@@ -50,7 +50,7 @@ Wherever a country or city has opened its own data, the world uses it, and credi
 - **Aerial photo of this country.** The national survey's own photo in 16 countries and territories, a satellite elsewhere.
 - **Rings of growth**, **Where the water has been**, **The land without houses** and **Infrared eyes** work on the whole planet, and are sharper in Prague.
 - **River levels** in six countries, and the flow of any river on Earth by a click.
-- **Property boundaries** in six countries. **Live cameras** on four continents.
+- **Property boundaries** in six countries. **Live cameras** on three continents.
 
 ## Good switches to try first
 
