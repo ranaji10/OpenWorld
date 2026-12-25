@@ -1,0 +1,153 @@
+/* Open World: a city as a plane photographed it, in 3D.
+
+   Some cities have had themselves photographed from all sides and turned into one textured surface: every roof, wall and
+   tree as it stood that summer. Where such a model is open data and a web page may read it, it takes the place of the
+   drawn houses, the drawn trees and the land beneath them.
+
+   A model is a tree of pieces. Far away one coarse piece stands for a whole quarter; as you come closer it is exchanged
+   for its four finer ones, down to pieces the size of a house. What decides is how large a piece appears on the screen,
+   so the number of pieces in the picture stays about the same at any height.
+   - A piece is only shown once it has arrived. Until then the coarser one above it stays, and where there is none the
+     drawn world shows through, so nothing is ever missing.
+   - Reading, unpacking and placing a piece is done by a worker. The page itself only hands the result to the graphics card,
+     two pieces a picture at most.
+   - Pieces not looked at for a while are forgotten, so the memory of the graphics card stays within bounds.
+
+   A city is one line in CITIES below. Read today: Esri I3S scene services holding an integrated mesh (version 1.7 and later). */
+(function () {
+  'use strict';
+  const OW = window.OW, T = THREE, G = OW.geo, L = OW.layers, cam = OW.cam, A = 6378137;
+  const CITIES = [
+    { id: 'praha', name: 'Prague', year: 2023, url: 'https://tiles.arcgis.com/tiles/SBTXIEUGWbqzUecw/arcgis/rest/services/praha2023_merged_WM/SceneServer/layers/0', box: [14.208, 49.928, 14.722, 50.189], by: ['3D model © IPR Praha', 'https://geoportalpraha.cz/'], licence: 'CC BY 4.0' },
+  ];
+  OW.meshCities = CITIES;
+
+  /* ---- the worker: fetches one piece, turns its corners into metres around the middle of the piece, decodes its photo ---- */
+  OW.meshWorker = function () {
+    const A = 6378137, R = 6371008.8, D = Math.PI / 180, SIZE = { Float32: 4, Float64: 8, UInt8: 1, Int8: 1, UInt16: 2, Int16: 2, UInt32: 4, Int32: 4, UInt64: 8 }, jobs = new Map();
+    const get = async (u, signal, as) => { const r = await fetch(u, { signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return r[as](); };
+    self.onmessage = async e => {
+      const m = e.data; if (m.type === 'drop') { const a = jobs.get(m.id); if (a) a.abort(); return; }
+      const ac = new AbortController(); jobs.set(m.id, ac);
+      try {
+        const [gb, tb] = await Promise.all([get(m.geo, ac.signal, 'arrayBuffer'), m.tex ? get(m.tex, ac.signal, 'blob') : null]);
+        const n = new DataView(gb).getUint32(0, true); let o = m.offset, po = -1, uo = -1;
+        for (const [k, t, c] of m.layout) { if (k === 'position') po = o; else if (k === 'uv0') uo = o; o += SIZE[t] * c * n; }
+        if (po < 0 || gb.byteLength < po + n * 12) throw new Error('not a mesh');
+        const src = new Float32Array(gb.slice(po, po + n * 12)), pos = new Float32Array(n * 3), uv = uo < 0 ? new Float32Array(n * 2) : new Float32Array(gb.slice(uo, uo + n * 8)), [cx, cy, cz] = m.c, deg = m.deg;
+        const lat0 = deg ? cy * D : 2 * Math.atan(Math.exp(cy / A)) - Math.PI / 2, sc = Math.sin(lat0), cc = Math.cos(lat0); let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+        /* each corner: where on Earth it is, then where that lies on the flat patch round the middle of the piece (east, up, south).
+           Worked out on the round Earth, so that a piece twenty kilometres wide still lies on the ground at its edges. */
+        for (let i = 0; i < n; i++) {
+          const dl = deg ? src[i * 3] * D : src[i * 3] / A, p = deg ? (cy + src[i * 3 + 1]) * D : 2 * Math.atan(Math.exp((cy + src[i * 3 + 1]) / A)) - Math.PI / 2, cp = Math.cos(p), sp = Math.sin(p), cl = Math.cos(dl), r = R + cz + src[i * 3 + 2];
+          const x = r * cp * Math.sin(dl), y = r * (cp * cl * cc + sp * sc) - R, z = r * (cp * cl * sc - sp * cc); pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+        }
+        let bm = null; if (tb) { bm = await createImageBitmap(tb, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (m.half && bm.width > 256) { const small = await createImageBitmap(bm, { resizeWidth: bm.width >> 1, resizeHeight: bm.height >> 1, resizeQuality: 'medium' }); bm.close(); bm = small; } }
+        if (ac.signal.aborted) { if (bm) bm.close(); throw new Error('dropped'); }
+        self.postMessage({ id: m.id, ok: true, pos, uv, bm, ball: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2] }, [pos.buffer, uv.buffer, ...(bm ? [bm] : [])]);
+      } catch (err) { self.postMessage({ id: m.id, ok: false, error: String((err && err.message) || err) }); }
+      jobs.delete(m.id);
+    };
+  };
+
+  const P = [0, 0, 0], ball = new T.Sphere(), frustum = new T.Frustum(), pm = new T.Matrix4();
+  const mlat = y => (2 * Math.atan(Math.exp(y / A)) - Math.PI / 2) * G.R2D;
+  const small = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4; // a phone, or little memory: fewer and lighter pieces
+
+  /* one city's model, streamed while its layer is on */
+  function City(def, on) {
+    const nodes = new Map(), pages = new Map(), jobs = new Map(), arrived = [], shown = new Set(), src = URL.createObjectURL(new Blob(['(' + OW.meshWorker.toString() + ')()'], { type: 'text/javascript' }));
+    const workers = [0, 1].map(() => { const w = new Worker(src); w.onmessage = e => { const j = jobs.get(e.data.id); if (!j) { if (e.data.bm) e.data.bm.close(); return; } jobs.delete(e.data.id); j.n.job = 0; if (e.data.ok) arrived.push([j.n, e.data]); else { j.n.state = 0; if (e.data.error !== 'dropped' && !/abort/i.test(e.data.error)) { j.n.fails = (j.n.fails || 0) + 1; j.n.retry = performance.now() + 4000 * j.n.fails; } } }; return w; });
+    let info = null, tick = 0, clock = 9, nextJob = 1, loaded = 0, bytes = 0, dead = false, failed = '';
+    const MAX = small ? 70 : 170, FINE = 800; // pieces kept at once; a piece smaller than this (metres across its ball) stands in for the drawn houses too
+    /* the list of pieces comes in pages of 64, each fetched once when the walk first needs it */
+    const page = p => { let q = pages.get(p); if (!q) { q = OW.net.json(`${def.url}/nodepages/${p}`, { signal: on.signal, keep: 259200, parallel: 6 }).then(j => { for (const r of j.nodes) { const c = r.obb.center, lat = info.deg ? c[1] : mlat(c[1]), k = info.deg ? 111195 : Math.cos(lat * G.D2R) * (G.R / A), h = r.obb.halfSize, m = r.mesh, geo = m && m.geometry, mat = m && m.material; nodes.set(r.index, { i: r.index, kids: r.children || [], th: info.sq ? Math.sqrt(((r.lodThreshold || 0) * 4) / Math.PI) : r.lodThreshold || 0, c, lat, lon: info.deg ? c[0] : (c[0] / A) * G.R2D, r: info.deg ? Math.hypot(h[0] * k * Math.cos(lat * G.D2R), h[1] * k, h[2]) : k * Math.hypot(h[0], h[1], h[2]), res: geo ? geo.resource : null, gdef: geo ? geo.definition || 0 : 0, tex: mat && mat.resource !== undefined ? mat.resource : null, state: 0, used: 0, mesh: null }); } q.done = true; }, e => { pages.delete(p); if (!on.signal.aborted) console.info('[mesh] a page of pieces did not arrive:', e.message || e); }); pages.set(p, q); } return q; };
+    const kids = n => { let all = true; for (const i of n.kids) if (!nodes.has(i)) { all = false; page(Math.floor(i / info.per)); } return all; };
+    const start = async () => {
+      const j = await OW.net.json(def.url, { signal: on.signal, keep: 86400 }), wk = (j.spatialReference || {}).latestWkid || (j.spatialReference || {}).wkid, deg = wk === 4326 || wk === 4490;
+      if (j.layerType !== 'IntegratedMesh' || !j.nodePages || !(deg || wk === 3857 || wk === 102100)) throw new Error('a kind of model this page cannot read yet');
+      const fmt = ((j.textureSetDefinitions || [])[0] || { formats: [] }).formats.find(f => /^jpe?g$|^png$/.test(f.format));
+      info = { deg, per: j.nodePages.nodesPerPage || 64, sq: /SQ$/.test(j.nodePages.lodSelectionMetricType || ''), tex: fmt ? fmt.name : null, layouts: (j.geometryDefinitions || []).map(d => { const b = d.geometryBuffers[0]; return { offset: b.offset || 8, layout: Object.entries(b).filter(([k, v]) => v && v.type && v.binding !== 'per-feature').map(([k, v]) => [k, v.type, v.component]) }; }) };
+      await page(0);
+    };
+    const want = n => { // ask a worker for this piece
+      if (n.state !== 0 || performance.now() < (n.retry || 0)) return false; const lay = info.layouts[n.gdef] || info.layouts[0], id = nextJob++; n.state = 1; n.job = id; n.w = workers[id % workers.length]; jobs.set(id, { n });
+      n.w.postMessage({ id, geo: `${def.url}/nodes/${n.res}/geometries/0`, tex: info.tex !== null && n.tex !== null ? `${def.url}/nodes/${n.tex}/textures/${info.tex}` : null, c: n.c, deg: info.deg, offset: lay.offset, layout: lay.layout, half: small }); return true;
+    };
+    const build = (n, d) => { // a piece has arrived: hand it to the graphics card
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(d.pos, 3)); g.setAttribute('uv', new T.BufferAttribute(d.uv, 2)); g.boundingSphere = new T.Sphere(new T.Vector3(d.ball[0], d.ball[1], d.ball[2]), d.ball[3]);
+      const m = OW.gfx.photo(n.r < FINE), t = new T.Texture(d.bm); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = small ? 1 : 4; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.needsUpdate = true; t.onUpdate = () => { if (d.bm && d.bm.close) d.bm.close(); t.onUpdate = null; }; m.uniforms.uMap.value = t;
+      n.bytes = d.pos.byteLength + d.uv.byteLength + (d.bm ? d.bm.width * d.bm.height * 5.4 : 0); bytes += n.bytes; loaded++;
+      n.mesh = new T.Mesh(g, m); n.mesh.renderOrder = -3; n.mesh.visible = false; OW.view.scene.add(n.mesh); OW.place(n.mesh, n.lat, n.lon, 0); n.state = 2; // drawn before the land and the drawn houses, so they can make way for it
+    };
+    const forget = n => { if (n.mesh) { OW.unplace(n.mesh); OW.view.scene.remove(n.mesh); n.mesh.geometry.dispose(); const t = n.mesh.material.uniforms.uMap.value; if (t) t.dispose(); n.mesh.material.dispose(); n.mesh = null; bytes -= n.bytes; loaded--; } shown.delete(n); n.state = 0; };
+
+    /* Walk down from the top. A piece that looks too large on the screen is exchanged for its children. Gives back whether
+       this part of the model can be shown as it should be, and puts what to draw into out. */
+    let f = 1, q = 1, asks = [];
+    const walk = (n, out) => {
+      n.used = tick; OW.frame.toWorld(n.lat, n.lon, n.c[2], P); const c = OW.view.camera.position, d = Math.hypot(P[0] - c.x, P[1] - c.y, P[2] - c.z); ball.center.set(P[0], P[1], P[2]); ball.radius = n.r;
+      const vis = d < n.r * 1.2 || frustum.intersectsSphere(ball), size = d < n.r ? 1e9 : (2 * n.r * f) / d; // what is behind your back is kept coarser: it costs little, and a turn of the head finds something there
+      if (n.kids.length && size > n.th * q * (vis ? 1 : 3.2)) {
+        if (kids(n)) { const mine = []; let all = true; for (const i of n.kids) if (!walk(nodes.get(i), mine)) all = false; if (all || n.state !== 2) { for (const k of mine) out.push(k); return all; } out.push(n); return true; } // not all the finer ones are here yet: this one stays for all of them
+        if (n.state === 2) { out.push(n); return true; } return n.res === null; // its children are not known yet
+      }
+      if (n.res === null) return true; if (n.state === 2) { out.push(n); return true; }
+      if (n.state === 0) asks.push([(vis ? 0 : 1e6) - size, n]); n.wanted = tick; return false;
+    };
+    this.frame = (dt, live) => {
+      if (dead || !info) return;
+      for (let k = 0; k < 2 && arrived.length; k++) { const [n, d] = arrived.shift(); if (n.state === 1 && !dead) build(n, d); else if (d.bm) d.bm.close(); }
+      clock += dt; if (clock < 0.12) return; clock = 0; tick++;
+      const root = nodes.get(0); if (!root) return; const show = []; asks = [];
+      if (live) {
+        f = (innerHeight * OW.view.ratio) / (2 * Math.tan((cam.fov * G.D2R) / 2)); q = (small ? 1.9 : 1.35) / Math.max(0.55, OW.world.quality) * (cam.flight && cam.flight.t < 0.7 ? 1.8 : 1); // coarser on a weak card, and while rushing past
+        const c3 = OW.view.camera; pm.multiplyMatrices(c3.projectionMatrix, c3.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); walk(root, show);
+      }
+      const now = new Set(show); for (const n of shown) if (!now.has(n) && n.mesh) n.mesh.visible = false; for (const n of show) { n.mesh.visible = true; n.used = tick; } shown.clear(); for (const n of show) shown.add(n);
+      asks.sort((a, b) => a[0] - b[0]); let busy = jobs.size; for (const [, n] of asks) { if (busy >= (small ? 4 : 8)) break; if (want(n)) busy++; }
+      for (const [id, j] of jobs) if (j.n.wanted < tick - 8) { j.n.w.postMessage({ type: 'drop', id }); } // nobody is waiting for it any more
+      if (loaded > MAX && tick % 8 === 0) { const old = [...nodes.values()].filter(n => n.state === 2 && n.used < tick - 40 && !shown.has(n)).sort((a, b) => a.used - b.used); for (const n of old) { if (loaded <= MAX * 0.85) break; forget(n); } }
+      this.n = show.length; this.waiting = asks.length + jobs.size; this.loaded = loaded; this.mb = bytes / 1048576;
+    };
+    this.hide = () => { for (const n of shown) if (n.mesh) n.mesh.visible = false; shown.clear(); };
+    this.off = () => { dead = true; for (const n of nodes.values()) if (n.mesh) forget(n); for (const w of workers) w.terminate(); URL.revokeObjectURL(src); for (const [, d] of arrived) if (d.bm) d.bm.close(); };
+    this.ready = start().catch(e => { failed = String(e.message || e); dead = true; throw e; });
+    Object.defineProperty(this, 'failed', { get: () => failed });
+  }
+
+  /* While a model stands, the drawn houses and trees are not drawn where a fine piece of it is in the picture, and the land
+     is not drawn where any piece is. Land that lies outside the model altogether is drawn as ever, so a hill between you
+     and the city still hides it. */
+  const W = OW.world, KEEP = 7680;
+  const yield_ = (m, on) => { if (!m) return; m.stencilWrite = on; m.stencilFunc = on ? 517 : 519; m.stencilRef = 2; m.stencilFuncMask = 2; m.stencilWriteMask = 0; m.stencilFail = m.stencilZFail = m.stencilZPass = KEEP; };
+  const treeMat = () => { for (const c of W.cities.values()) if (c.trees && c.trees.length) return c.trees[0].near.material; return null; };
+  const land = box => { const indoors = OW.indoor && OW.indoor.on; for (const t of W.tiles.values()) { if (!t.mesh) continue; let out = false; if (box && !indoors) { const dLon = 180 / 2 ** t.z, dLat = (t.S / 2 / 111195) * 1.05; out = t.lon - dLon > box[2] || t.lon + dLon < box[0] || t.lat - dLat > box[3] || t.lat + dLat < box[1]; } t.mesh.material.stencilFunc = out ? 519 : 517; } };
+
+  OW.layer({
+    id: 'mesh', group: 'ground', name: 'The city in 3D, as photographed', quiet: true,
+    about: 'Some cities have had themselves photographed from all sides and built into one surface: every roof, wall and tree as it stood that summer. Where such a model is open, it takes the place of the drawn houses. On from the start, together with the aerial photo. Open today: Prague (2023). It steps aside while another map is laid on the ground.',
+    source: ['Cities that have opened their 3D models', 'https://github.com/ranaji10/OpenWorld/blob/main/SOURCES.md'], licence: 'open, credited for each city',
+    go: [{ name: 'Vítězné náměstí, Prague', lat: 50.0972, lon: 14.3925, agl: 260, heading: 40, pitch: -32 }, { name: 'Prague Castle', lat: 50.0868, lon: 14.4062, agl: 330, heading: 330, pitch: -30 }, { name: 'Old Town Square, Prague', lat: 50.0853, lon: 14.4228, agl: 220, heading: 30, pitch: -35 }],
+    start(on) {
+      let city = null, def = null, trees = null, t = 0, state = '';
+      const say = (s, tone) => { if (s !== state) { state = s; on.say(s, tone); } };
+      const leave = () => { if (city) { city.off(); city = null; } def = null; on.by(null); };
+      on.off(() => { leave(); yield_(W.matCity, false); yield_(trees, false); land(null); });
+      on.frame(dt => {
+        t += dt; const near = CITIES.find(c => cam.lon > c.box[0] - 0.4 && cam.lon < c.box[2] + 0.4 && cam.lat > c.box[1] - 0.3 && cam.lat < c.box[3] + 0.3) || null;
+        if (near !== def) { leave(); def = near; if (def) { city = new City(def, on); city.ready.catch(() => {}); on.by(def.by[0], def.by[1]); } }
+        if (!city) { if (t > 1) { t = 0; yield_(W.matCity, false); yield_(trees, false); land(null); say('No city has opened such a model here yet. Prague has', 'none'); } return; }
+        const photo = L.running.has('aerial'), other = [...L.running.values()].some(o => o.draped && o.def.id !== 'aerial'), live = photo && !other && cam.agl < 90000;
+        city.frame(dt, live);
+        if (t < 0.5) return; t = 0; if (!trees) trees = treeMat();
+        const up = live && city.n > 0; yield_(W.matCity, up); yield_(trees, up); land(up ? def.box : null);
+        if (city.failed) say('The model did not answer: ' + city.failed, 'warn'); else if (!photo) say('Shown together with the aerial photo. Switch that on, or press Photo', 'none'); else if (other) say('Stepped aside for the map that is laid on the ground', 'none'); else if (!live) say('Come closer to the ground to see it', 'none');
+        else say(city.n ? `${def.name} as photographed in ${def.year}: ${city.n} pieces in the picture${city.waiting ? ', more on their way' : ''}` : 'Loading', city.n ? '' : 'load');
+      });
+    },
+  });
+  { const i = L.list.findIndex(d => d.id === 'aerial'); if (i >= 0) L.list.splice(i + 1, 0, L.list.pop()); } // its switch stands right below the aerial photo's
+  OW.mesh = { CITIES };
+})();

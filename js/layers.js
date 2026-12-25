@@ -28,7 +28,7 @@
     onChange(fn) { this.changed = fn; }
     pins(o) { const p = OW.pins.make({ color: this.color, ...o }); this.clean.push(() => p.off()); return p; }
     boards(o) { const b = OW.pins.boards(o); this.clean.push(() => b.off()); return b; }
-    drape(o) { const d = OW.world.drape(o); this.clean.push(() => d.off()); return d; }
+    drape(o) { const d = OW.world.drape(o); this.draped = (this.draped || 0) + 1; this.clean.push(() => { d.off(); this.draped--; }); return d; } // draped: this layer has laid something on the ground (js/mesh.js steps aside for it)
     json(u, o) { return OW.net.json(u, { signal: this.signal, ...o }); }
     text(u, o) { return OW.net.text(u, { signal: this.signal, ...o }); }
     buffer(u, o) { return OW.net.buffer(u, { signal: this.signal, ...o }); }

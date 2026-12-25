@@ -192,7 +192,22 @@ void main() {
   gl_FragColor = vec4(tone(high ? haze(c, vP) : veil(c)), 1.);
 }`;
   /* The land is not drawn over anything that has marked its spot in the picture: the inside of a house built into a slope (js/indoor.js). 517: not equal, 519: always, 7680: keep, 7681: replace */
-  const STENCIL = { keepOut: { stencilWrite: true, stencilFunc: 517, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7680 }, mark: { stencilWrite: true, stencilFunc: 519, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 } };
+  const STENCIL = { keepOut: { stencilWrite: true, stencilFunc: 517, stencilRef: 1, stencilFuncMask: 1, stencilWriteMask: 0, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7680 }, mark: { stencilWrite: true, stencilFunc: 519, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 } };
+  /* ---------------------------------------------------------------- a city as a plane photographed it, in 3D (js/mesh.js)
+     One photographed surface, cut into pieces. Like the aerial photo on the ground it brings the light of its own day, so it is
+     lit evenly and only dimmed by the hour. Each piece marks the picture where it stands (the stencil): the land is not drawn
+     there, and neither are the drawn houses and trees where a fine piece stands (bit 2). */
+  const photoVS = AIRV + /* glsl */ `
+varying vec3 vP, vUp; varying vec2 vUv;
+void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vUv = uv; vUp = normalize(p.xyz - uEarth); air(vP); gl_Position = projectionMatrix * viewMatrix * p; }`;
+  const photoFS = AIRF + /* glsl */ `
+uniform sampler2D uMap; uniform float uGlow; varying vec3 vP, vUp; varying vec2 vUv;
+void main() {
+  vec3 up = normalize(vUp), alb = texture(uMap, vUv).rgb * (1. - .6 * uGlow);
+  vec3 c = alb * once(litBy(up, up, 1.)) + lamp(alb * uGlow * mix(.25 + .5 * uCloud, 1., vNit));
+  gl_FragColor = vec4(tone(veil(c)), 1.);
+}`;
+  const photo = fine => material({ side: T.DoubleSide, vs: photoVS, fs: photoFS, also: ['uGlow'], uniforms: { uMap: { value: null } }, stencilWrite: true, stencilFunc: 519, stencilRef: fine ? 3 : 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 });
   const ground = () => material({ side: T.DoubleSide, ...STENCIL.keepOut, vs: groundVS, fs: groundFS, also: ['uGlow', 'uCity', 'uRoad', 'uContour', 'uTop'], uniforms: { uMap: { value: null }, uMask: { value: null }, uGrain: { value: 16 }, uTiny: { value: 1 }, uPhoto: { value: 0 } } });
 
   /* ---------------------------------------------------------------- buildings */
@@ -449,5 +464,5 @@ void main() {
   /* the shadow picture must exist before anything reads it */
   const ready = renderer => { renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.setRenderTarget(null); last.ok = false; U.uShadowOn.value = 0; retop(); };
 
-  OW.gfx = { ready, lines, material, welded, STENCIL, ground, city, cityDepth, tree, treeDepth, treeShape, solid, joined, winter, castShadow, dropShadow, shadows, reshadow, tops, retop, warm, COMMON, amb, sky, hor, SKYW, SKYH, noise, last };
+  OW.gfx = { ready, lines, material, welded, STENCIL, photo, ground, city, cityDepth, tree, treeDepth, treeShape, solid, joined, winter, castShadow, dropShadow, shadows, reshadow, tops, retop, warm, COMMON, amb, sky, hor, SKYW, SKYH, noise, last };
 })();
