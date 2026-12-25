@@ -42,12 +42,16 @@
   function buildLayers() {
     const box = $('#layers');
     for (const g of L.groups) {
-      const items = L.list.filter(d => d.group === g.id); if (!items.length) continue;
+      const items = L.list.filter(d => d.group === g.id); if (!items.length && !g.foot) continue;
       const wrap = el('section', 'group'), head = el('button', 'sign head', `<span><b>${esc(g.name)}</b><em></em></span>`), list = el('div', 'list'); wrap.style.setProperty('--c', g.color); wrap.dataset.mark = g.mark; head.type = 'button';
       const open = v => { wrap.classList.toggle('open', v); head.setAttribute('aria-expanded', v); }; head.onclick = () => open(!wrap.classList.contains('open')); open(!!g.open); wrap.open = open;
-      for (const d of items) { const r = el('div', 'row'), b = el('button', 'switch', `<i class="blaze"></i><span>${esc(d.name)}</span>`); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); b.title = d.about; b.onclick = () => L.toggle(d.id); r.append(b); list.append(r); rows.set(d.id, { r, b, wrap, d, head }); }
+      const foot = g.foot ? g.foot() : null; if (foot) list.append(foot); // a group may end with a form of its own, and take new rows while the world runs
+      g.row = d => { const r = el('div', 'row'), b = el('button', 'switch', `<i class="blaze"></i><span>${esc(d.name)}</span>`); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); b.title = d.about; b.onclick = () => { UI.touched = true; L.toggle(d.id); }; r.append(b); list.insertBefore(r, foot); rows.set(d.id, { r, b, wrap, d, head }); };
+      for (const d of items) g.row(d);
       wrap.append(head, list); box.append(wrap);
     }
+    UI.addLayer = d => { const g = L.groups.find(q => q.id === d.group); if (g && g.row && !rows.has(d.id)) { g.row(d); UI.row(d.id); } };
+    UI.dropLayer = id => { const x = rows.get(id); if (x) { x.r.remove(); rows.delete(id); $('#count').textContent = L.running.size ? `${L.running.size} of ${L.list.length} on` : `${L.list.length} to try, all off`; } };
     $('#find').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.body.classList.toggle('finding', !!q); for (const { r, d, wrap } of rows.values()) { const hit = !q || (d.name + ' ' + d.about + ' ' + d.source[0]).toLowerCase().includes(q); r.hidden = !hit; } for (const w of document.querySelectorAll('.group')) { const any = [...w.querySelectorAll('.row')].some(r => !r.hidden); w.hidden = !any; w.classList.toggle('match', !!q && any); } };
     $('#alloff').onclick = () => { for (const id of [...L.running.keys()]) L.turnOff(id); };
   }
