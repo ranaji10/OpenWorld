@@ -136,8 +136,10 @@ select { width: 100%; height: 34px; margin-top: 4px; padding: 0 10px; border: 1p
 #hour { position: relative; display: block; }
 #live { height: 30px; padding: 0 13px; font-size: 13px; }
 #foot { position: fixed; left: var(--edge); right: calc(var(--edge) + 96px); bottom: 9px; font-size: 11.5px; line-height: 1.4; color: rgba(244, 239, 230, .78); text-shadow: 0 0 3px rgba(0, 0, 0, .9), 0 1px 1px rgba(0, 0, 0, .7); pointer-events: none; transition: transform .6s var(--ease); z-index: 10; } /* above the title too: whoever sees the map sees whom to thank */
+body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--foot, 22px) + 54px); background: linear-gradient(to top, rgba(18, 16, 14, .66), rgba(18, 16, 14, .34) 42%, rgba(18, 16, 14, 0)); pointer-events: none; z-index: 1; } /* a shade along the bottom edge: whom to thank must be readable over haze, snow and sand as well */
 #foot a, #foot button { pointer-events: auto; } #foot a { text-decoration: none; } #foot a:hover { text-decoration: underline; }
 #foot button { border: 0; background: none; padding: 0; color: inherit; text-shadow: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; } #foot button:hover { color: var(--sun); } #credit { display: inline; margin: 0; }
+@media (max-width: 1179px) { #post { bottom: calc(var(--foot, 22px) + 16px); border-bottom: 1px solid var(--line); } }
 @media (min-width: 1180px) { .menu #dock, .menu #foot, .menu #mark { transform: translateX(var(--sheet)); } .menu #dock { max-width: calc(100vw - 2 * var(--edge) - 108px - var(--sheet)); } .menu #foot { right: calc(var(--edge) + 96px + var(--sheet)); } }
 
 /* inside a house, and beside a way into one: a third thing in the row of how you move */
@@ -162,14 +164,14 @@ select { width: 100%; height: 34px; margin-top: 4px; padding: 0 10px; border: 1p
 #track { display: block; font: 400 17px/1.2 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #playstate { font-size: 12.5px; color: var(--haze); } #player .ring { height: 30px; padding: 0 13px; font-size: 13px; }
 #tip { position: fixed; left: 0; top: 0; max-width: 270px; padding: 6px 11px 7px; background: var(--glass); border: 1px solid var(--line); pointer-events: none; font-size: 13.5px; z-index: 6; } #tip b { display: block; font-weight: 700; } #tip span { color: var(--haze); }
 #book { width: min(780px, calc(100vw - 32px)); max-height: 84vh; padding: 26px 30px; border: 1px solid var(--line); border-top-color: var(--sun); background: #1b1917; color: var(--chalk); }
-#book::backdrop { background: rgba(10, 9, 8, .62); } #book h2 { margin: 0 0 6px; font: 400 40px/1.05 var(--serif); } #book h3 { margin: 22px 0 4px; font: italic 400 22px/1.2 var(--serif); } #book > p { margin: 0; color: var(--haze); max-width: 62ch; }
+#book::backdrop { background: rgba(10, 9, 8, .62); } #book h2 { margin: 0 0 6px; font: 400 40px/1.05 var(--serif); } #book h3 { margin: 22px 0 4px; font: italic 400 22px/1.2 var(--serif); } #book > p { margin: 0; color: var(--haze); max-width: 62ch; } #book > #mend { margin-top: 8px; } #book > p a { color: var(--chalk); }
 #book ul { margin: 0; padding: 0; list-style: none; } #book li { padding: 6px 0; border-top: 1px solid var(--line); color: var(--haze); } #book li b { color: var(--chalk); font-weight: 600; margin-right: 6px; } #book mark { background: none; color: var(--sun); border: 1px solid var(--sun); border-radius: 99px; padding: 0 8px; font-size: 12.5px; white-space: nowrap; } #book form { position: sticky; top: 0; float: right; }
 
 /* ---- the title ---- */
 /* while it is up, the caption waits; it comes in as the title goes */
-body:not(.in) #top, body:not(.in) #dock, body:not(.in) #rail, body:not(.in) #tips { opacity: 0; pointer-events: none; }
+body:not(.in) #top, body:not(.in) #dock, body:not(.in) #rail, body:not(.in) #tips, body:not(.in) #stick, body:not(.in) #lift { opacity: 0; pointer-events: none; }
 body:not(.in) #top *, body:not(.in) #dock * { pointer-events: none; }
-body.in #top, body.in #dock, body.in #rail, body.in #tips { transition: opacity 1.2s .25s, transform .6s var(--ease); }
+body.in #top, body.in #dock, body.in #rail, body.in #tips, body.in #stick, body.in #lift { transition: opacity 1.2s .25s, transform .6s var(--ease); }
 #boot { position: fixed; inset: 0; display: flex; align-items: flex-end; padding: 0 var(--edge) max(9vh, 64px); background: linear-gradient(78deg, rgba(21, 19, 17, .9) 0, rgba(21, 19, 17, .62) 46%, rgba(21, 19, 17, .16) 100%); transition: opacity 1.3s; z-index: 9; }
 #boot::before { content: ""; position: absolute; inset: 0; background: #151311; transition: opacity 2.2s; } /* until the world is there; then it shows through */
 #boot.ready::before { opacity: 0; }
@@ -198,7 +200,7 @@ body.in #top, body.in #dock, body.in #rail, body.in #tips { transition: opacity 
   #dock { right: var(--edge); max-width: none; gap: 16px; bottom: calc(var(--foot, 22px) + 16px); } #place { max-width: calc(100% - 56px); } #name { font-size: 31px; } #title { font-size: clamp(44px, 13vw, 76px); bottom: calc(100% - 36px); width: calc(100vw - 2 * var(--edge) - 40px); } #where { font-size: 14.5px; margin-top: 4px; } #sky { font-size: 13px; }
   #bar { width: 100%; gap: 10px 8px; } #when { order: 3; flex: 1 1 100%; gap: 12px; } #day { flex: 1; width: auto; } #house { flex: 1 1 100%; } #house p { flex: 1; } #enter { flex: 0 1 auto; padding: 0 14px; }
   #rail { top: 76px; bottom: calc(var(--foot, 22px) + 392px); right: 22px; } .stop span { display: none; } .stop { padding-left: 26px; }
-  #tips { left: var(--edge); right: var(--edge); bottom: calc(var(--foot, 22px) + 250px); width: auto; max-width: none; z-index: 5; }
+  #tips { left: var(--edge); right: var(--edge); top: 62px; bottom: auto; width: auto; max-width: none; z-index: 5; }
   #card { left: var(--edge); right: var(--edge); top: auto; bottom: calc(var(--foot, 22px) + 16px); width: auto; max-height: 56vh; z-index: 5; }
   #player { top: 62px; max-width: 88vw; } #foot { right: var(--edge); font-size: 10.5px; }
   #stick { bottom: calc(var(--foot, 22px) + 262px); } #lift { bottom: calc(var(--foot, 22px) + 262px); }

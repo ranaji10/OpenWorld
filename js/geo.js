@@ -77,6 +77,11 @@
   function offset(lat, lon, east, north) {
     return [lat + (north / R) * R2D, wrapLon(lon + (east / (R * Math.max(0.01, Math.cos(lat * D2R)))) * R2D)];
   }
+  /* The point so many metres away in a given direction, along a great circle: right for any distance, where offset is only right nearby */
+  function dest(lat, lon, bearing, metres) {
+    const r = metres / R, la = lat * D2R, b = bearing * D2R, s = Math.max(-1, Math.min(1, Math.sin(la) * Math.cos(r) + Math.cos(la) * Math.sin(r) * Math.cos(b)));
+    return [Math.asin(s) * R2D, wrapLon(lon + Math.atan2(Math.sin(b) * Math.sin(r) * Math.cos(la), Math.cos(r) - Math.sin(la) * s) * R2D)];
+  }
 
   /* ---- Sky: where the sun, moon and planets are, as directions in Earth axes ---- */
   const days = ms => ms / 86400000 + 2440587.5 - 2451545;
@@ -129,5 +134,5 @@
     });
   }
 
-  OW.geo = { R, D2R, R2D, unit, dot, Frame, merc, wrapLon, distance, bearing, along, offset, sun, moon, planets, siderealDeg };
+  OW.geo = { R, D2R, R2D, unit, dot, Frame, merc, wrapLon, distance, bearing, along, offset, dest, sun, moon, planets, siderealDeg };
 })();

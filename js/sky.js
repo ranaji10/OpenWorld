@@ -147,7 +147,7 @@ void main(){ vec3 s = vec3(36., 26., 36.), p = (fract(iSeed + uBox) - .5) * s; i
       const q = `latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}`;
       const j = await OW.net.json(`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m,precipitation,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,visibility,snow_depth&wind_speed_unit=ms&timezone=auto`, { keep: 600 });
       const c = j.current, k = c.weather_code, snowy = (k >= 71 && k <= 77) || k === 85 || k === 86, wet = (k >= 51 && k <= 67) || (k >= 80 && k <= 82) || k >= 95;
-      Object.assign(want, { cloud: c.cloud_cover / 100, wind: c.wind_speed_10m, from: c.wind_direction_10m, rain: wet ? Math.max(0.25, Math.min(1, (c.precipitation || 0.2) / 3)) : 0, snow: snowy ? Math.max(0.35, Math.min(1, (c.snowfall || 0.3) / 1.2)) : 0, depth: c.snow_depth || 0, vis: k === 45 || k === 48 ? Math.min(c.visibility || 500, 700) : Math.max(3500, c.visibility || 24000), text: WMO[k] || '', temp: c.temperature_2m, source: 'Open-Meteo' });
+      Object.assign(want, { cloud: c.cloud_cover / 100, wind: c.wind_speed_10m, from: c.wind_direction_10m, rain: wet ? Math.max(0.25, Math.min(1, (c.precipitation || 0.2) / 3)) : 0, snow: snowy ? Math.max(0.35, Math.min(1, (c.snowfall || 0.3) / 1.2)) : 0, depth: c.snow_depth || 0, vis: k === 45 || k === 48 ? Math.min(c.visibility || 500, 700) : Math.max(wet || snowy ? 3500 : 9000, c.visibility || 24000), /* forecasts often give a clear night a visibility of a kilometre or two; taken at their word, "clear" would be drawn as fog */ text: WMO[k] || '', temp: c.temperature_2m, source: 'Open-Meteo' });
       time.offset = j.utc_offset_seconds;
     } catch (e) {
       try { // Norway's weather service, free for commercial use too

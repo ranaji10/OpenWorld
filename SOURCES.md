@@ -54,7 +54,7 @@ Licence terms change. Look at the source's own page before you publish something
 | Who is this street named after? | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL, with Wikidata (CC0) |
 | Films shot here | [Wikidata](https://www.wikidata.org) | CC0 |
 | Street photos by volunteers | [Panoramax](https://panoramax.fr) | CC BY-SA 4.0 |
-| Live cameras | TfL, Fintraffic, LTA, Transport Department HK, WSDOT, Queensland, USGS, OpenStreetMap, listed below | Open government licences, ODbL |
+| Live cameras | TfL, Fintraffic, LTA, Transport Department HK, WSDOT, USGS, OpenStreetMap, listed below | Open government licences, ODbL |
 | Birdsong and wild sounds | [iNaturalist](https://www.inaturalist.org) | Open licences, credited on each |
 | Notes from mappers | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
 | World Heritage sites | [Wikidata](https://www.wikidata.org) | CC0 |
@@ -229,7 +229,6 @@ House dates come from [IPR Praha](https://geoportalpraha.cz/en) in Prague (CC BY
 | Singapore | [Land Transport Authority](https://data.gov.sg) | Singapore Open Data Licence |
 | Hong Kong | [Transport Department](https://data.gov.hk/en-data/dataset/hk-td-tis_2-traffic-snapshot-images) | Free with credit |
 | Washington State | [WSDOT](https://wsdot.wa.gov) | Public information, credit required |
-| Queensland | [QLDTraffic](https://qldtraffic.qld.gov.au) | CC BY 4.0 |
 | Volcanoes of the United States | [USGS](https://volcview.wr.usgs.gov) | Public domain |
 | Anywhere | Webcams that volunteers added to [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL; each camera belongs to its owner |
 

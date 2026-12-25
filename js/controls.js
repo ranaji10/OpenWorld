@@ -5,7 +5,9 @@
   const OW = window.OW, G = OW.geo, { clamp, smooth } = OW.sky, EYE = 1.7;
   const cam = (OW.cam = { lat: 50.1052, lon: 14.3862, h: 420, heading: 122, pitch: -13, ground: 225, floor: 225, agl: 195, mode: 'fly', speed: 0, fov: 62, flight: null, v: [0, 0, 0], fall: 0, clear: 1e9 });
   const keys = new Set(), touch = { x: 0, y: 0, up: 0 };
-  let zoom = 0, moved = false;
+  let zoom = 0, moved = false, spot = null;
+  /* how far ahead of you the spot in the middle of the picture lies, for a height and a tilt. From high up it draws in under you. */
+  const ahead = (h, pitch) => (pitch > -7 ? 0 : Math.min(h / Math.tan(-pitch * G.D2R), h * 7) * (1 - smooth(3e5, 3e6, h)));
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') && document.activeElement.type !== 'range';
   const MOVE = /^(KeyW|KeyA|KeyS|KeyD|KeyQ|KeyE|KeyC|Space|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/;
 
@@ -17,13 +19,14 @@
 
   C.setMode = m => {
     if (m === cam.mode && !cam.flight) return;
-    cam.flight = null;
+    cam.flight = null; spot = null;
     if (m === 'walk') { const f = cam.agl < 600 ? OW.phys.floor(cam.lat, cam.lon, cam.h) : null, on = f === null ? 0 : Math.max(0, f - cam.ground); if (cam.h - cam.ground - on > 60) C.flyTo({ lat: cam.lat, lon: cam.lon, agl: on + EYE, pitch: -2, then: 'walk' }); else { cam.mode = 'walk'; cam.fall = 0; } } // down to whatever is right below: the street, or the roof you hover over
     else { cam.mode = 'fly'; if (cam.agl < 12) C.flyTo({ lat: cam.lat, lon: cam.lon, agl: 45, pitch: Math.min(cam.pitch, -12), time: 1.6 }); }
     if (OW.ui) OW.ui.mode();
   };
 
   C.flyTo = o => {
+    if (!isFinite(o.lat) || !isFinite(o.lon)) return; o = { ...o, lat: clamp(o.lat, -84.9, 84.9), lon: G.wrapLon(o.lon) }; spot = null; // the map ends at 85 degrees, whatever an address or a search asks for
     const d = G.distance(cam.lat, cam.lon, o.lat, o.lon), h0 = Math.max(1.5, cam.agl), h1 = Math.max(EYE, o.agl ?? 200);
     const top = Math.max(h0, h1, Math.min(d * 0.42, 5200000)), lift = Math.log(top / Math.max(h0, h1));
     const climb = Math.abs(Math.log(h1 / h0));
@@ -33,20 +36,22 @@
     if (OW.ui) OW.ui.mode();
   };
   C.stop = () => { cam.hold = null; if (cam.flight) { const f = cam.flight; cam.flight = null; if (f.then === 'walk' && cam.agl < 40) cam.mode = 'walk'; if (OW.ui) OW.ui.mode(); } };
-  /* change only the height, keeping what you look at in view */
+  /* Change only the height. The spot in the middle of the picture stays there: you stand back from it as far as the new
+     height and its tilt ask for, and from orbit you look straight down on it. So going up the scale and down again
+     brings you back to where you were, and not to wherever the tilt happened to point from high up. */
   C.rise = agl => {
     if (agl <= 3) return C.setMode('walk');
-    const high = agl > 1e6, down = clamp(-cam.pitch, 4, 89) * G.D2R, reach = Math.min(cam.agl / Math.tan(down), 6 * cam.agl), back = Math.min(agl / Math.tan(Math.max(down, 0.35)), agl * 1.6);
-    const want = high ? -89 : agl > 20000 ? -52 : agl > 700 ? -34 : agl > 30 ? -16 : -4, r = cam.heading * G.D2R;
-    let p = [cam.lat, cam.lon]; if (!high && cam.agl < 4e5) { const go = clamp(reach - back, -2e5, 2e5) * 0.6; p = G.offset(cam.lat, cam.lon, Math.sin(r) * go, Math.cos(r) * go); }
-    C.flyTo({ lat: p[0], lon: p[1], agl, pitch: want, heading: high ? 0 : cam.heading });
+    const high = agl > 1e6, want = high ? -89 : agl > 20000 ? -52 : agl > 700 ? -34 : agl > 30 ? -16 : -4, head = cam.heading;
+    const reach = cam.pitch < -80 ? 0 : Math.min(cam.agl / Math.tan(clamp(-cam.pitch, 4, 89) * G.D2R), 6 * cam.agl, 4e5), s = G.dest(cam.lat, cam.lon, head, reach);
+    const back = high ? 0 : Math.min(agl / Math.tan(-want * G.D2R), agl * 4), p = G.dest(s[0], s[1], reach > 1 ? G.bearing(s[0], s[1], cam.lat, cam.lon) : head + 180, back);
+    C.flyTo({ lat: p[0], lon: p[1], agl, pitch: want, heading: high ? 0 : head });
   };
 
   C.init = el => {
     const ptr = new Map(); let down = null, pinch = 0;
-    const look = (dx, dy) => { const k = cam.fov / innerHeight; cam.heading = (cam.heading - (dx * k) / Math.max(0.35, Math.cos(cam.pitch * G.D2R)) + 360) % 360; cam.pitch = clamp(cam.pitch + dy * k, -89, maxPitch(cam.h)); };
+    const look = (dx, dy) => { spot = null; const k = cam.fov / innerHeight; cam.heading = (cam.heading - (dx * k) / Math.max(0.35, Math.cos(cam.pitch * G.D2R)) + 360) % 360; cam.pitch = clamp(cam.pitch + dy * k, -89, maxPitch(cam.h)); };
     const pan = (dx, dy) => { // drag the globe round
-      const k = (2 * cam.agl * Math.tan((cam.fov * G.D2R) / 2)) / innerHeight, r = cam.heading * G.D2R, e = -dx * k, n = dy * k;
+      spot = null; const k = (2 * cam.agl * Math.tan((cam.fov * G.D2R) / 2)) / innerHeight, r = cam.heading * G.D2R, e = -dx * k, n = dy * k;
       const s = Math.min(1, (G.R * 1.2) / (cam.agl + 1)), p = G.offset(cam.lat, cam.lon, (e * Math.cos(r) + n * Math.sin(r)) * s, (n * Math.cos(r) - e * Math.sin(r)) * s); cam.lat = clamp(p[0], -84, 84); cam.lon = p[1];
     };
     el.addEventListener('pointerdown', e => { el.focus({ preventScroll: true }); try { el.setPointerCapture(e.pointerId); } catch (x) { /* fine without */ } ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), far: 0, b: e.button }; C.stop(); });
@@ -68,7 +73,7 @@
 
   C.update = dt => {
     const W = OW.world, Ph = OW.phys, k = n => (keys.has(n) ? 1 : 0); dt = Math.min(dt, 0.1);
-    const g = W.heightAt(cam.lat, cam.lon); if (g !== null) cam.ground = cam.agl > 3000 || cam.flight ? cam.ground + (g - cam.ground) * Math.min(1, dt * 5) : g;
+    const g = W.heightAt(cam.lat, cam.lon), fine = W.heightZ >= 14 || !W.busy(); if (g !== null) cam.ground = cam.agl > 3000 || cam.flight ? cam.ground + (g - cam.ground) * Math.min(1, dt * 5) : g; // fine: the ground under you is as sharp as it will get
     const f = cam.flight, was = [cam.lat, cam.lon, cam.h];
     if (f) {
       f.t = Math.min(1, f.t + dt / f.time); const t = f.t, s = t * t * t * (t * (6 * t - 15) + 10), p = G.along(f.a[0], f.a[1], f.b[0], f.b[1], s);
@@ -84,10 +89,10 @@
     } else {
       /* At the far end of a flight the ground is often still a coarse stand-in and can be hundreds of metres out. Until it has
          come into focus, or you touch anything, you are kept at the height above the ground that the flight was for. */
-      if (cam.hold) { if (keys.size || touch.x || touch.y || touch.up || Math.abs(zoom) > 0.0004 || cam.mode !== 'fly') cam.hold = null; else if (g !== null) { const want = g + cam.hold; if (Ph.within(cam.lat, cam.lon, want - Ph.flyR, want + Ph.flyR) !== null) cam.hold = null; else { cam.h = Math.max(cam.h + (want - cam.h) * Math.min(1, dt * 6), g + EYE); if ((W.heightZ >= 11 || W.settled) && Math.abs(want - cam.h) < 0.3) cam.hold = null; } } } // not into a house that stands there: its roof decides then
+      if (cam.hold) { if (keys.size || touch.x || touch.y || touch.up || Math.abs(zoom) > 0.0004 || cam.mode !== 'fly') cam.hold = null; else if (g !== null) { const want = g + cam.hold; if (Ph.within(cam.lat, cam.lon, want - Ph.flyR, want + Ph.flyR) !== null) cam.hold = null; else { cam.h = Math.max(cam.h + (want - cam.h) * Math.min(1, dt * 6), g + EYE); if (fine && Math.abs(want - cam.h) < 0.3) cam.hold = null; } } } // not into a house that stands there: its roof decides then
       const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.fast;
       const fwd = clamp(k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + touch.y, -1, 1), side = clamp(k('KeyD') - k('KeyA') + touch.x, -1, 1), up = clamp(k('KeyE') + k('Space') - k('KeyQ') - k('KeyC') + touch.up, -1, 1), turn = k('ArrowRight') - k('ArrowLeft');
-      cam.heading = (cam.heading + turn * 70 * dt + 360) % 360;
+      cam.heading = (cam.heading + turn * 70 * dt + 360) % 360; if (fwd || side || up || turn || cam.mode !== 'fly') spot = null;
       if (cam.mode === 'walk' && up > 0) { cam.mode = 'fly'; cam.v[2] = 0; if (OW.ui) OW.ui.mode(); }
       const walk = cam.mode === 'walk', low = cam.h - cam.ground < 450; // only near the ground is there anything to bump into
       const v = walk ? (fast ? 15 : 5.2) : (8 + cam.agl * 0.62) * (fast ? 3 : 1), r = cam.heading * G.D2R, e = 1 - Math.exp(-dt * (walk ? 11 : 5.5));
@@ -100,7 +105,12 @@
       const h0 = cam.h; if (walk) cam.v[2] = 0; else cam.h += cam.v[2] * dt; // on foot only the floor moves you up and down: speed left over from a descent must not push you through a roof
       if (Math.abs(zoom) > 0.0004) { // zoom slides along the line of sight, so the thing you look at stays put
         const z = zoom * (1 - Math.exp(-dt * 11)); zoom -= z; if (walk && zoom + z > 0.02) { cam.mode = 'fly'; if (OW.ui) OW.ui.mode(); }
-        if (cam.mode === 'fly') { const a = Math.max(2, cam.agl), b = clamp(a * Math.exp(z), EYE, 3.2e7); cam.h += b - a; if (cam.pitch < -7 && a < 3e5) { const go2 = Math.min((a - b) / Math.tan(-cam.pitch * G.D2R), Math.abs(a - b) * 7); move(Math.sin(r) * go2, Math.cos(r) * go2); } }
+        if (cam.mode === 'fly') { /* The spot you look at is remembered for as long as you only zoom, and you slide towards it or away from it along the same line. So zooming out to orbit and in again sets you down where you started, however the tilt changed on the way. */
+          const a = Math.max(2, cam.agl), b = clamp(a * Math.exp(z), EYE, 3.2e7);
+          if (!spot) { const d = ahead(a, cam.pitch), q = G.dest(cam.lat, cam.lon, cam.heading, d); spot = { lat: q[0], lon: q[1], pitch: cam.pitch, back: d > 1 ? G.bearing(q[0], q[1], cam.lat, cam.lon) : cam.heading + 180 }; }
+          cam.h += b - a; const q = G.dest(spot.lat, spot.lon, spot.back, ahead(b, spot.pitch));
+          if (low) move(G.wrapLon(q[1] - cam.lon) * G.D2R * G.R * Math.cos(cam.lat * G.D2R), (q[0] - cam.lat) * G.D2R * G.R); else { cam.lat = clamp(q[0], -84.9, 84.9); cam.lon = q[1]; }
+        }
       }
       const g2 = W.heightAt(cam.lat, cam.lon); if (g2 !== null && cam.agl < 3000) cam.ground = g2;
       if (cam.mode === 'walk') { // feet follow the floor; more than a small step down is a fall

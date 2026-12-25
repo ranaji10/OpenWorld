@@ -4,7 +4,21 @@
 <meta charset="utf-8">
 <title>Open World</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="The real Earth from open data. Walk or fly around it, and switch on layers.">
+<meta name="description" content="The real Earth, drawn from open data. Walk its streets, fly over it, and switch on what is happening there now.">
+<meta name="theme-color" content="#151311">
+<link rel="canonical" href="https://ranaji10.github.io/OpenWorld/">
+<!-- what a link to this page looks like when it is sent to somebody -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Open World">
+<meta property="og:title" content="Open World">
+<meta property="og:description" content="The real Earth, drawn from open data. Walk its streets, fly over it, and switch on what is happening there now.">
+<meta property="og:url" content="https://ranaji10.github.io/OpenWorld/">
+<meta property="og:image" content="https://ranaji10.github.io/OpenWorld/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vítězné náměstí in Prague, seen from the air in Open World">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151311'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23f0c690' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5.5' fill='%23f0c690'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/oldstandard-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/sofiasans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/font.css?v=2026-12-25b">
@@ -21,14 +35,14 @@
     <div id="places" hidden></div>
   </div>
   <button id="menu" type="button" class="ring" aria-expanded="false" aria-controls="post"><span>Layers</span><output id="count"></output></button>
-  <button id="help" type="button" class="ring round" aria-label="How to move">?</button>
+  <button id="help" type="button" class="ring round" aria-label="How to move" title="How to move">?</button>
 </header>
 
 <aside id="post" aria-label="Layers">
   <div id="find-row">
     <div><h2>Layers</h2><p id="tally"></p></div>
     <button id="alloff" type="button" class="quiet" hidden>All off</button>
-    <button id="shut" type="button" class="ring round" aria-label="Close the layers">×</button>
+    <button id="shut" type="button" class="ring round" aria-label="Close the layers" title="Close the layers">×</button>
   </div>
   <input id="find" type="search" placeholder="Find a layer" aria-label="Find a layer" autocomplete="off">
   <div id="layers"></div>
@@ -44,7 +58,7 @@
   <div id="bar">
     <div id="mode"><button type="button" class="ring" data-m="walk">Walk</button><button type="button" class="ring" data-m="fly">Fly</button></div>
     <div id="when"><span id="clock">12:00</span><div id="day"><input id="hour" type="range" min="0" max="23.98" step="0.05" aria-label="Time of day"></div><button id="live" type="button" class="ring">Now</button></div>
-    <div id="house" hidden><p><b id="houseName"></b><span id="houseFloor"></span></p><button id="floorUp" type="button" class="ring round" aria-label="One floor up">↑</button><button id="floorDown" type="button" class="ring round" aria-label="One floor down">↓</button><button id="leave" type="button" class="ring">Leave</button></div>
+    <div id="house" hidden><p><b id="houseName"></b><span id="houseFloor"></span></p><button id="floorUp" type="button" class="ring round" aria-label="One floor up" title="One floor up">↑</button><button id="floorDown" type="button" class="ring round" aria-label="One floor down" title="One floor down">↓</button><button id="leave" type="button" class="ring">Leave</button></div>
     <button id="enter" type="button" class="ring" hidden></button>
   </div>
 </div>
@@ -54,6 +68,7 @@
 <div id="tips"><dl class="touch">
   <dt>One finger</dt><dd>look around</dd>
   <dt>Round stick</dt><dd>move</dd>
+  <dt>The two arrows</dt><dd>rise and sink</dd>
   <dt>Two fingers</dt><dd>zoom, all the way out to orbit</dd>
   <dt>Double-tap</dt><dd>go there</dd>
 </dl><dl class="mouse">
@@ -65,14 +80,14 @@
   <dt>F</dt><dd>switch between walking and flying</dd>
 </dl><p>Houses are solid. A lit doorway is a way into one whose rooms are mapped.</p></div>
 <div id="stick" aria-hidden="true"><i></i></div>
-<div id="lift"><button type="button" class="ring round" data-v="1" aria-label="Rise">↑</button><button type="button" class="ring round" data-v="-1" aria-label="Sink">↓</button></div>
+<div id="lift"><button type="button" class="ring round" data-v="1" aria-label="Rise" title="Rise">↑</button><button type="button" class="ring round" data-v="-1" aria-label="Sink" title="Sink">↓</button></div>
 
-<section id="card" hidden aria-live="polite"><button id="close" type="button" class="ring round" aria-label="Close">×</button><div id="cardin"></div></section>
+<section id="card" hidden aria-live="polite"><button id="close" type="button" class="ring round" aria-label="Close" title="Close">×</button><div id="cardin"></div></section>
 <div id="player" hidden><div><span id="track"></span><span id="playstate"></span></div><button id="hush" type="button" class="ring">Stop</button></div>
 <div id="tip" hidden></div>
 <div id="foot"><p id="credit"></p>. <button id="sources" type="button">All sources and licences</button></div>
 <p id="perf" hidden></p>
-<dialog id="book"><form method="dialog"><button class="ring">Close</button></form><h2>Sources and licences</h2><p>Every layer comes from an open source. A marked one is free for personal use, but not for a paid product.</p><div id="booklist"></div></dialog>
+<dialog id="book"><form method="dialog"><button class="ring">Close</button></form><h2>Sources and licences</h2><p>Every layer comes from an open source. A marked one is free for personal use, but not for a paid product.</p><p id="mend"></p><div id="booklist"></div></dialog>
 <div id="boot"><div>
   <p id="bootMark">Open World</p>
   <p id="bootLine">The real Earth, drawn from open data. Walk its streets, fly over it, and switch on what is happening there now.</p>
