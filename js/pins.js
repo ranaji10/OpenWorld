@@ -122,7 +122,7 @@ void main(){ vec3 up = normalize(iBase - uEarth), e = normalize(cross(abs(up.z) 
   /* ---- names beside the nearest markers ---- */
   const tags = []; let host = null, tick = 0;
   function labels() {
-    const c = OW.view.camera.position, all = []; for (const s of sets) { if (!s.geo || s.o.noLabel) continue; const far = s.o.labelRange || 420; for (let i = 0; i < s.items.length; i++) { const it = s.items[i]; if (!it.title || it.hide) continue; const x = s.pos[i * 3], y = s.pos[i * 3 + 1], z = s.pos[i * 3 + 2], d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d > far && !it.star) continue; all.push([d / far - (it.star || 0), s, i, d]); } }
+    const c = OW.view.camera.position, all = []; for (const s of sets) { if (!s.geo || s.o.noLabel || !s.group.visible) continue; const far = s.o.labelRange || 420; for (let i = 0; i < s.items.length; i++) { const it = s.items[i]; if (!it.title || it.hide) continue; const x = s.pos[i * 3], y = s.pos[i * 3 + 1], z = s.pos[i * 3 + 2], d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d > far && !it.star) continue; all.push([d / far - (it.star || 0), s, i, d]); } }
     all.sort((a, b) => a[0] - b[0]); const put = [], out = [];
     for (const [, s, i, d] of all.slice(0, 160)) { if (out.length >= 16) break; const x = s.pos[i * 3], y = s.pos[i * 3 + 1], z = s.pos[i * 3 + 2], p = project(x, y, z); if (!p || p[0] < -20 || p[0] > innerWidth + 20 || p[1] < 0 || p[1] > innerHeight || hiddenBehindEarth(x, y, z)) continue; const it = s.items[i], h = pxOf(d, it.size || s.o.size || 1), w = Math.min(190, it.title.length * 7.4 + 14), r = [p[0] - h / 2, p[1] - h, p[0] + h / 2 + w, p[1]]; if (put.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue; put.push(r); out.push([s, i, h]); }
     return out;

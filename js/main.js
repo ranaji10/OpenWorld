@@ -22,7 +22,7 @@
      copied to the screen. On the way it gets what film gets: soft edges (FXAA, a tenth of the cost of hardware smoothing
      on a laptop), a little glow round bright lights, darker corners and a fine grain. The canvas itself never changes
      size while you move, so the picture never blinks. Signs mark themselves (alpha 0) so their lettering stays crisp. */
-  const rt = (w, h, depth) => new T.WebGLRenderTarget(w, h, { depthBuffer: depth, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+  const rt = (w, h, depth) => new T.WebGLRenderTarget(w, h, { depthBuffer: depth, stencilBuffer: depth, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); // the stencil lets the inside of a house keep the land out (js/indoor.js)
   const stage = rt(4, 4, true), glowA = rt(2, 2, false), glowB = rt(2, 2, false), px = { value: new T.Vector2() }, res = { value: new T.Vector2() };
   const tri = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), VS = 'varying vec2 vQ; void main(){ vQ = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
   const pass = (fs, uniforms) => { const q = new T.Mesh(tri, new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms, vertexShader: VS, fragmentShader: fs })); q.frustumCulled = false; const s = new T.Scene(); s.add(q); return { scene: s, u: uniforms }; };

@@ -183,7 +183,9 @@ void main() {
   c += lamp(alb * uGlow * mix(.25, 1., night));
   gl_FragColor = vec4(tone(high ? haze(c, vP) : veil(c)), 1.);
 }`;
-  const ground = () => material({ side: T.DoubleSide, vs: groundVS, fs: groundFS, also: ['uGlow', 'uCity', 'uRoad', 'uContour'], uniforms: { uMap: { value: null }, uMask: { value: null }, uGrain: { value: 16 }, uTiny: { value: 1 } } });
+  /* The land is not drawn over anything that has marked its spot in the picture: the inside of a house built into a slope (js/indoor.js). 517: not equal, 519: always, 7680: keep, 7681: replace */
+  const STENCIL = { keepOut: { stencilWrite: true, stencilFunc: 517, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7680 }, mark: { stencilWrite: true, stencilFunc: 519, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 } };
+  const ground = () => material({ side: T.DoubleSide, ...STENCIL.keepOut, vs: groundVS, fs: groundFS, also: ['uGlow', 'uCity', 'uRoad', 'uContour'], uniforms: { uMap: { value: null }, uMask: { value: null }, uGrain: { value: 16 }, uTiny: { value: 1 } } });
 
   /* ---------------------------------------------------------------- buildings */
   const RISE = /* glsl */ `
@@ -398,5 +400,5 @@ void main() {
   /* the shadow picture must exist before anything reads it */
   const ready = renderer => { renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.setRenderTarget(null); last.ok = false; U.uShadowOn.value = 0; };
 
-  OW.gfx = { ready, lines, material, welded, ground, city, cityDepth, tree, treeDepth, treeShape, solid, joined, winter, castShadow, dropShadow, shadows, reshadow, warm, COMMON, amb, sky, hor, SKYW, SKYH, noise, last };
+  OW.gfx = { ready, lines, material, welded, STENCIL, ground, city, cityDepth, tree, treeDepth, treeShape, solid, joined, winter, castShadow, dropShadow, shadows, reshadow, warm, COMMON, amb, sky, hor, SKYW, SKYH, noise, last };
 })();

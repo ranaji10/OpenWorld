@@ -37,7 +37,8 @@
   /* what this browser already knows about a block, without asking anybody: the lines, or null */
   R.known = (x, y) => OW.net.recall('csv:' + roofQ(x, y), KEEP);
 
-  /* ---- interiors: rooms, corridors, walls and doors with a floor number, in a box of ground ---- */
-  R.indoor = b => ask(`(way[indoor~"^(room|area|corridor|wall|column)$"](${b});relation[indoor~"^(room|area|corridor)$"](${b});node[door](${b});node[entrance](${b}););out body geom 6000;`);
-  R.indoorKnown = b => OW.net.recall(`json:(way[indoor~"^(room|area|corridor|wall|column)$"](${b});relation[indoor~"^(room|area|corridor)$"](${b});node[door](${b});node[entrance](${b}););out body geom 6000;`, KEEP);
+  /* ---- interiors: rooms, corridors, walls and doors with a floor number, in a box of ground; and the names of the houses there ---- */
+  const indoorQ = b => `(way[indoor~"^(room|area|corridor|wall|column)$"](${b});relation[indoor~"^(room|area|corridor)$"](${b});node[door](${b});node[entrance](${b}););out body geom 6000;wr[building][name](${b});out tags center 300;`;
+  R.indoor = b => ask(indoorQ(b));
+  R.indoorKnown = b => OW.net.recall('json:' + indoorQ(b), KEEP);
 })();

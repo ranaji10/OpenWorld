@@ -107,7 +107,7 @@
       } else { // flying: what was below you before this step still carries you, so you land on roofs instead of sinking into them
         const top = Math.max(h0, cam.h), fl = (low ? Ph.floor(cam.lat, cam.lon, top - EYE) : null) ?? cam.ground; cam.floor = fl;
         if (low && cam.h > h0) { const c = Ph.ceiling(cam.lat, cam.lon, h0 + rad); if (cam.h > c - rad) { cam.h = Math.max(h0, c - rad); cam.v[2] = 0; } }
-        cam.h = clamp(cam.h, fl + EYE, 3.2e7); if (cam.h < fl + 2.3 && up < 0) { cam.mode = 'walk'; cam.fall = 0; if (OW.ui) OW.ui.mode(); }
+        cam.h = clamp(cam.h, fl + EYE, 3.2e7); if ((cam.h < fl + 2.3 && up < 0) || (low && OW.indoor && OW.indoor.at(cam.lat, cam.lon, cam.h))) { cam.mode = 'walk'; cam.fall = 0; if (OW.ui) OW.ui.mode(); } // indoors you walk
       }
       const m = maxPitch(cam.h); if (cam.pitch > m) cam.pitch += (m - cam.pitch) * Math.min(1, dt * 3);
     }
