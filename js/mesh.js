@@ -60,7 +60,7 @@
     const nodes = new Map(), pages = new Map(), jobs = new Map(), arrived = [], shown = new Set(), src = URL.createObjectURL(new Blob(['(' + OW.meshWorker.toString() + ')()'], { type: 'text/javascript' }));
     const workers = [0, 1].map(() => { const w = new Worker(src); w.onmessage = e => { const j = jobs.get(e.data.id); if (!j) { if (e.data.bm) e.data.bm.close(); return; } jobs.delete(e.data.id); j.n.job = 0; if (e.data.ok) arrived.push([j.n, e.data]); else { j.n.state = 0; if (e.data.error !== 'dropped' && !/abort/i.test(e.data.error)) { j.n.fails = (j.n.fails || 0) + 1; j.n.retry = performance.now() + 4000 * j.n.fails; } } }; return w; });
     let info = null, tick = 0, clock = 9, nextJob = 1, loaded = 0, bytes = 0, dead = false, failed = '';
-    const MAX = small ? 70 : 170, FINE = 800; let fine = []; // pieces kept at once; a piece whose ball is smaller than this stands in for the drawn houses and trees too
+    const MAX = small ? 60 : 150, FINE = 800; let fine = []; // pieces kept at once; a piece whose ball is smaller than this stands in for the drawn houses and trees too
     /* the list of pieces comes in pages of 64, each fetched once when the walk first needs it */
     const page = p => { let q = pages.get(p); if (!q) { q = OW.net.json(`${def.url}/nodepages/${p}`, { signal: on.signal, keep: 259200, parallel: 6 }).then(j => { for (const r of j.nodes) { const c = r.obb.center, lat = info.deg ? c[1] : mlat(c[1]), k = info.deg ? 111195 : Math.cos(lat * G.D2R) * (G.R / A), h = r.obb.halfSize, m = r.mesh, geo = m && m.geometry, mat = m && m.material; nodes.set(r.index, { i: r.index, kids: r.children || [], th: info.sq ? Math.sqrt(((r.lodThreshold || 0) * 4) / Math.PI) : r.lodThreshold || 0, c, lat, lon: info.deg ? c[0] : (c[0] / A) * G.R2D, r: info.deg ? Math.hypot(h[0] * k * Math.cos(lat * G.D2R), h[1] * k, h[2]) : k * Math.hypot(h[0], h[1], h[2]), res: geo ? geo.resource : null, gdef: geo ? geo.definition || 0 : 0, tex: mat && mat.resource !== undefined ? mat.resource : null, state: 0, used: 0, mesh: null }); } q.done = true; }, e => { pages.delete(p); if (!on.signal.aborted) console.info('[mesh] a page of pieces did not arrive:', e.message || e); }); pages.set(p, q); } return q; };
     const kids = n => { let all = true; for (const i of n.kids) if (!nodes.has(i)) { all = false; page(Math.floor(i / info.per)); } return all; };
@@ -73,7 +73,7 @@
     };
     const want = n => { // ask a worker for this piece
       if (n.state !== 0 || performance.now() < (n.retry || 0)) return false; const lay = info.layouts[n.gdef] || info.layouts[0], id = nextJob++; n.state = 1; n.job = id; n.w = workers[id % workers.length]; jobs.set(id, { n });
-      n.w.postMessage({ id, geo: `${def.url}/nodes/${n.res}/geometries/0`, tex: info.tex !== null && n.tex !== null ? `${def.url}/nodes/${n.tex}/textures/${info.tex}` : null, c: n.c, deg: info.deg, offset: lay.offset, layout: lay.layout, half: small }); return true;
+      n.w.postMessage({ id, geo: `${def.url}/nodes/${n.res}/geometries/0`, tex: info.tex !== null && n.tex !== null ? `${def.url}/nodes/${n.tex}/textures/${info.tex}` : null, c: n.c, deg: info.deg, offset: lay.offset, layout: lay.layout, half: small || n.r > 45 }); return true; // only the pieces the size of a house keep their photo at full size: the others are seen from afar, and at half size cost a quarter of the memory
     };
     const build = (n, d) => { // a piece has arrived: hand it to the graphics card
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(d.pos, 3)); g.setAttribute('uv', new T.BufferAttribute(d.uv, 2)); g.boundingSphere = new T.Sphere(new T.Vector3(d.ball[0], d.ball[1], d.ball[2]), d.ball[3]);
@@ -102,13 +102,13 @@
       clock += dt; if (clock < 0.12) return; clock = 0; tick++;
       const root = nodes.get(0); if (!root) return; const show = []; asks = [];
       if (live) {
-        f = (innerHeight * OW.view.ratio) / (2 * Math.tan((cam.fov * G.D2R) / 2)); q = (small ? 1.9 : 1.35) / Math.max(0.55, OW.world.quality) * (cam.flight && cam.flight.t < 0.7 ? 1.8 : 1); // coarser on a weak card, and while rushing past
+        f = (innerHeight * OW.view.ratio) / (2 * Math.tan((cam.fov * G.D2R) / 2)); q = (small ? 1.9 : 1.5) * (0.85 / Math.max(0.55, OW.world.quality)) * (cam.flight && cam.flight.t < 0.7 ? 1.8 : 1); // coarser on a weak card, and while rushing past
         const c3 = OW.view.camera; pm.multiplyMatrices(c3.projectionMatrix, c3.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); walk(root, show);
       }
       const now = new Set(show); for (const n of shown) if (!now.has(n) && n.mesh) n.mesh.visible = false; for (const n of show) { n.mesh.visible = true; n.used = tick; } shown.clear(); fine = []; for (const n of show) { shown.add(n); if (n.r < FINE || !n.vis) fine.push(n); }
       asks.sort((a, b) => a[0] - b[0]); let busy = jobs.size; for (const [, n] of asks) { if (busy >= (small ? 4 : 8)) break; if (want(n)) busy++; }
       for (const [id, j] of jobs) if (j.n.wanted < tick - 8) { j.n.w.postMessage({ type: 'drop', id }); } // nobody is waiting for it any more
-      if (loaded > MAX && tick % 8 === 0) { const old = [...nodes.values()].filter(n => n.state === 2 && n.used < tick - 40 && !shown.has(n)).sort((a, b) => a.used - b.used); for (const n of old) { if (loaded <= MAX * 0.85) break; forget(n); } }
+      if (loaded > MAX && tick % 4 === 0) { const old = [], grace = loaded > MAX * 1.4 ? 2 : 14; for (const n of nodes.values()) if (n.state === 2 && n.used < tick - grace && !shown.has(n)) old.push(n); old.sort((a, b) => a.used - b.used); for (const n of old) { if (loaded <= MAX * 0.85) break; forget(n); } } // what has not been needed for a moment goes first; when far over, at once
       this.n = show.length; this.waiting = asks.length + jobs.size; this.loaded = loaded; this.mb = bytes / 1048576;
     };
     /* What of the model stands over this spot right now? 2: a fine piece. 1: a coarse one that is out of the picture, so it does not matter. 0: a coarse one in the picture, or nothing */
