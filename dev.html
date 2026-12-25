@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Open World, test build</title>
+<script>
+/* Runs the world from any commit or branch of the repository, to try changes before they go live:
+   dev.html?b=<commit or branch>. Files come from jsDelivr, which mirrors public GitHub repositories. */
+const b = new URLSearchParams(location.search).get('b') || 'main', base = `https://cdn.jsdelivr.net/gh/ranaji10/OpenWorld@${b}/`;
+fetch(base + 'index.html').then(r => r.text()).then(t => { document.open(); document.write(t.replace('<head>', `<head><base href="${base}">`)); document.close(); });
+</script>
