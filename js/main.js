@@ -58,6 +58,7 @@ void main() {
      So after arriving, from an address or at the end of a flight, the camera rides the ground until it has come
      into focus or the visitor moves on. The view then opens at the height that was asked for. */
   const riding = () => { ride = { g: cam.ground, lat: cam.lat, lon: cam.lon, t: 0, calm: 0 }; };
+  if (!m) riding(); // the first view of all, too
   function frame(now) {
     requestAnimationFrame(frame); if (OW.paused || lost) { prev = now; return; } const dt = Math.min(0.25, (now - prev) / 1000); prev = now;
     if (!landed) { const g = OW.world.heightAt(cam.lat, cam.lon); if (g !== null) { cam.ground = g; cam.h = g + agl0; landed = true; if (agl0 < 3) cam.mode = 'walk'; else riding(); } }
