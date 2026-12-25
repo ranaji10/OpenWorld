@@ -257,10 +257,11 @@ OW.workerMain = function () {
   }
   const urbanAt = (T, r, ext) => { if (!T.layers.building) return 0.6; const g = urbanGrid(T), m = (r.length >> 2) * 2; const i = Math.min(31, Math.max(0, Math.floor((r[m] / ext) * 32))), j = Math.min(31, Math.max(0, Math.floor((r[m + 1] / ext) * 32))); return g[j * 32 + i]; };
 
-  function paintGround(ctx, C, z, x, y, sz, T) {
+  function paintGround(ctx, C, z, x, y, sz, T, under) {
     const c = COVER(), L = T.layers;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = T.sea ? '#27434e' : c.land; ctx.fillRect(0, 0, C, C);
+    if (under && !T.sea) { ctx.globalAlpha = under.a; ctx.drawImage(under.c, 0, 0, C, C); ctx.globalAlpha = 1; } // bare land takes the colours a satellite saw: sand, rock, red earth. Whatever the map knows of is drawn over it
     ctx.lineJoin = ctx.lineCap = 'round';
     const each = (name, fn) => { const l = L[name]; if (!l) return; const a = aim(ctx, C, z, x, y, sz, l.extent); for (const f of l.feats) for (const g of T.geom(f)) if (hit(g.box, a.view)) fn(f, g, a, l); };
     const fill = (g, col) => { ctx.fillStyle = col; ctx.beginPath(); pathOf(ctx, g, true); ctx.fill(); };
@@ -474,7 +475,8 @@ OW.workerMain = function () {
     if (z <= 11) { const c = new OffscreenCanvas(C, C), g = c.getContext('2d', CPU); g.imageSmoothingQuality = 'high'; if (await drawRaster(g, C, BLUE, z, x, y)) blue = c; }
 
     const clock = performance.now(), col = canvas(C, 'col'), aux = canvas(256, 'aux'), g = col.x;
-    if (z >= 8 || !blue) paintGround(g, C, z, x, y, sz, T);
+    const ti = active.findIndex(o => o.tint), tk = ti < 0 ? 1 : part(active[ti], z), under = ti >= 0 && sheets[ti] && tk < 1 ? { c: sheets[ti], a: active[ti].tint * (1 - tk) } : null; // a picture too coarse to stand on (see part) still knows the colours of the land
+    if (z >= 8 || !blue) paintGround(g, C, z, x, y, sz, T, under);
     if (blue) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = z <= 7 ? 1 : [0.8, 0.55, 0.3, 0.14][z - 8]; g.drawImage(blue, 0, 0); g.globalAlpha = 1; }
     paintMask(aux.x, 256, z, x, y, sz, T);
     g.setTransform(1, 0, 0, 1, 0, 0); aux.x.setTransform(1, 0, 0, 1, 0, 0);
@@ -485,8 +487,6 @@ OW.workerMain = function () {
         aux.x.globalCompositeOperation = 'lighter'; aux.x.drawImage(e.c, 0, 0); aux.x.globalCompositeOperation = 'source-over'; return;
       }
       const k = part(o, z);
-      if (o.tint && k < 1) { // a picture too coarse to stand on still knows the colours of the land: where it fades out, the drawn map takes on its hue, and a little of its light and dark
-        g.globalAlpha = o.tint * (1 - k); g.globalCompositeOperation = 'color'; g.drawImage(s, 0, 0); if (o.shade) { g.globalAlpha = o.shade * (1 - k); g.globalCompositeOperation = 'multiply'; g.drawImage(s, 0, 0); } }
       g.globalAlpha = (o.alpha ?? 1) * k; g.globalCompositeOperation = o.blend || 'source-over'; if (k > 0) g.drawImage(s, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       if (o.solid) { const e = canvas(256, 'cut'); e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, 256, 256); e.x.drawImage(s, 0, 0, 256, 256); e.x.globalCompositeOperation = 'source-in'; e.x.fillStyle = '#000'; e.x.fillRect(0, 0, 256, 256); aux.x.globalAlpha = k; aux.x.drawImage(e.c, 0, 0); aux.x.globalAlpha = 1; }
     });
