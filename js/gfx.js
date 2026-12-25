@@ -122,10 +122,11 @@ void air(vec3 p) {
   const NEARV = NEAR + 'void air(vec3 p) { vec3 d = p - uCam; vTr = exp(-uAirK * length(d)); vIn = texture(uHor, vec2(.5 + .5 * dot(d.xz, uSunAz) / max(length(d.xz), .01), .5)).rgb * uHazeTint * (1. - vTr); }\n';
   const NEARU = ['uAirK', 'uAmbN', 'uSolN', 'uNitN', 'uSunAz', 'uHor'];
   const AIRF = AIR + /* glsl */ `
-vec3 lit(vec3 n, vec3 up, vec3 p) {
-  float sh = shade(p, n); vec3 l = vAmb * (.75 + .25 * dot(n, up)) + vSol * max(dot(n, uSun), 0.) * mix(1., sh, uShSun);
+vec3 litBy(vec3 n, vec3 up, float sh) { // sh: how much of the sun or moon gets through to this spot
+  vec3 l = vAmb * (.75 + .25 * dot(n, up)) + vSol * max(dot(n, uSun), 0.) * mix(1., sh, uShSun);
   return l + uMoonI * max(dot(n, uMoon), 0.) * smoothstep(-.02, .12, dot(up, uMoon)) * mix(sh, 1., uShSun);
 }
+vec3 lit(vec3 n, vec3 up, vec3 p) { return litBy(n, up, shade(p, n)); }
 vec3 veil(vec3 c) { return c * vTr + vIn; }
 `, NEARF = NEAR + AIRF.slice(AIR.length);
 
@@ -168,7 +169,7 @@ void main() {
   float white = uSnow * smoothstep(.35, .8, dot(n, up)) * (1. - water) * (1. - .55 * smoothstep(.1, .5, m.r)); alb = mix(alb, vec3(.80, .84, .90), white * .92);
   alb *= 1. - .35 * uWet * (1. - white) * (1. - water);
   bool high = uAlt > 150000.; // from orbit the edge of night needs every pixel
-  vec3 L = high ? lightAt(n, up, vP) : lit(n, up, vP), c = alb * L;
+  vec3 L = high ? lightAt(n, up, vP) : litBy(n, up, mix(shade(vP, n), 1., .45 * uPhoto)), c = alb * L; // a photo brings the shadows of its own day: those cast now lie on it more lightly
   float night = high ? nightAt(up) : vNit;
   c += lamp((alb * 1.5 + .04) * vec3(1., .66, .34) * m.r * m.r * night * uTiny * uRoad + vec3(1., .74, .42) * pow(m.r, 1.4) * night * uCity * smoothstep(3e4, 4e5, uAlt));
   if (water > .01) {
@@ -228,7 +229,7 @@ void main() {
   vec3 alb = vC, emit = vec3(0.); float night = vNit, gloss = 0., photo = 0.;
   if (uAge > .5) alb = vYear > 1. ? ages(vYear) : vec3(.22);
   if (vKind < 7.) {
-    if (uRoofs > 0. && uAge < .5) alb = mix(alb, vec3(dot(alb, vec3(.3, .5, .2))), .3 * uRoofs) * (1. - .07 * uRoofs); // beside a photo the invented walls step back a little: less colour, less light
+    if (uRoofs > 0. && uAge < .5) alb = mix(alb, vec3(dot(alb, vec3(.3, .5, .2))), .3 * uRoofs) * (1. - .13 * uRoofs); // beside a photo the invented walls step back a little: less colour, less light
     vec2 w = fwidth(vUv), id = floor(vUv); float shop = step(vUv.y, 1.) * step(.5, vKind) * step(vKind, 1.5);
     bool tower = vKind > 1.5 && vKind < 2.5, hall = vKind > 2.5;
     float x0 = tower ? .06 : hall ? .3 : mix(.29, .16, shop), y0 = tower ? .2 : hall ? .62 : mix(.27, .12, shop), y1 = tower ? .92 : hall ? .86 : mix(.83, .74, shop);
@@ -250,7 +251,9 @@ void main() {
     if (uRoofs > 0. && vKind > 7.5 && uAge < .5) { vec4 t = fromAbove(vP.xz); photo = t.a * uRoofs; alb = mix(alb, t.rgb * (1. - .6 * uGlow), photo); } // the real roof, as the plane saw it
     alb = mix(alb, vec3(.80, .84, .90), uSnow * smoothstep(.45, .8, dot(n, up)) * .95);
   }
-  vec3 c = alb * lit(n, up, vP);
+  float sh = shade(vP, n); vec3 L = litBy(n, up, sh);
+  if (photo > 0.) L = mix(L, litBy(up, up, mix(sh, 1., .45)), photo * .85); // a photographed roof already carries the light of its day: it is lit like the flat photo on the ground, so both match, with only a hint of its own slope
+  vec3 c = alb * L;
   if (gloss > 0.) c += skyAt(normalize(reflect(-v, n) + up * .06)) * gloss * .8;
   c += lamp(emit + alb * vec3(1., .62, .3) * .34 * night * exp(-max(vLow, 0.) * .22) * step(vKind, 6.));
   c += lamp(alb * uAge * .28 * mix(.3, 1., night)) + lamp(alb * uGlow * mix(.25 + .5 * uCloud, 1., night)) * photo; // a photographed roof is lit like the photographed ground beside it
@@ -409,14 +412,14 @@ void main() {
      made again when you have moved on, or when the ground has changed, one copy at a time and never more than a few
      times a second, so it costs next to nothing. Only the ground is copied: it alone is on the fourth layer of sight. */
   const small = matchMedia('(pointer: coarse)').matches, tc = new T.OrthographicCamera(-1, 1, 1, -1, 1000, 60000); tc.layers.set(3); tc.up.set(0, 0, -1);
-  const TOPS = [[360, 2048, 260, 'A'], [1440, 2048, 650, 'B'], [5760, 1024, 1500, 'C']].map(([size, n, wait, k]) => { const rt = new T.WebGLRenderTarget(small ? n / 2 : n, small ? n / 2 : n, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, colorSpace: T.SRGBColorSpace }); rt.texture.anisotropy = 4; U['uTop' + k].value = rt.texture; return { size, wait, rt, box: U['uBox' + k].value, at: null, sig: '', t: 0 }; });
+  const TOPS = [[360, 2048, 380, 'A'], [1440, 2048, 900, 'B'], [5760, 1024, 2000, 'C']].map(([size, n, wait, k]) => { const rt = new T.WebGLRenderTarget(small ? n / 2 : n, small ? n / 2 : n, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, colorSpace: T.SRGBColorSpace }); rt.texture.anisotropy = 4; U['uTop' + k].value = rt.texture; return { size, wait, rt, box: U['uBox' + k].value, at: null, sig: '', t: 0 }; });
   const tw = [0, 0, 0], was = new T.Color();
   function tops(renderer, scene, cam, sig) {
-    if (U.uRoofs.value < 0.5) return; const f = OW.frame, G = OW.geo, now = performance.now(), ahead = cam.pitch > -62 ? 0.2 : 0; let due = null, most = 0;
+    if (U.uRoofs.value < 0.5) return; const f = OW.frame, G = OW.geo, now = performance.now(), ahead = cam.pitch > -62 ? 0.2 : 0, slow = cam.speed > 40 ? 2.2 : 1; let due = null, most = 0; // slow: while you travel fast the ground changes all the time, and a copy every moment would only cost
     for (const c of TOPS) {
       if (c.at) { f.toWorld(c.at[0], c.at[1], 0, tw); c.box.set(tw[0], tw[2], 1 / c.size); } // where the copy lies in the world as it is placed right now
       const want = G.dest(cam.lat, cam.lon, cam.heading, c.size * ahead), off = c.at ? G.distance(c.at[0], c.at[1], want[0], want[1]) / c.size : 9;
-      const need = off > 0.14 ? 2 + off : c.sig !== sig && now - c.t > c.wait ? 1 : 0; if (need > most) { most = need; due = c; c.want = want; } // moved on, or the ground has changed
+      const need = off > 0.14 ? 2 + off : c.sig !== sig && now - c.t > c.wait * slow ? 1 : 0; if (need > most) { most = need; due = c; c.want = want; } // moved on, or the ground has changed
     }
     if (!due || cam.flight && cam.flight.t < 0.8 && most < 9) return; // not while rushing past: what you fly over is gone before it is sharp
     const c = due, h = c.size / 2; c.at = c.want; c.sig = sig; c.t = now; f.toWorld(c.at[0], c.at[1], 0, tw); c.box.set(tw[0], tw[2], 1 / c.size);

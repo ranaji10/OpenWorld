@@ -1,6 +1,6 @@
 # Open World
 
-The real Earth in a browser window, built only from open data. Walk, fly, or pull back until you see the whole planet. 94 layers are waiting as switches, all off, and a stream of your own can be woven in.
+The real Earth in a browser window, built only from open data. Walk, fly, or pull back until you see the whole planet. The ground and the roofs are the aerial photo of the country you are over, wherever that country has opened one. 93 more layers are waiting as switches, and a stream of your own can be woven in.
 
 **It is online: https://ranaji10.github.io/OpenWorld/**
 
@@ -25,13 +25,15 @@ A title comes first. Once the map behind it has unfolded, press **Enter**. You s
 | Page Up, Page Down | one floor up or down, inside a house |
 | P | show speed and detail numbers |
 
-The scale on the right jumps between street, rooftops, city, country and orbit, and shows how high you are. The line at the bottom is the day: bright where the sun is up at this place, dim where it is night. Slide along it to change the hour; **Now** brings back the present.
+The scale on the right jumps between street, rooftops, city, country and orbit, and shows how high you are. Each jump keeps the spot in the middle of the picture where it is, and the street stop sets you down on it, so going up to orbit and down again brings you back. Zooming out and in again does the same. The line at the bottom is the day: bright where the sun is up at this place, dim where it is night. Slide along it to change the hour; **Now** brings back the present.
 
-**Go to a place** takes any place, address or coordinates. Click into it and it offers eight places from around the world, different each time, each with an arrow that shows which way it lies from where you look, and **Where I am now**, which asks your browser for your position and tells nobody else.
+**Photo**, beside Walk and Fly, switches between the world as a plane photographed it and the world as a drawn map.
+
+**Go to a place** takes any place, address or coordinates (latitude first, such as `50.10, 14.39`). Click into it and it offers eight places from around the world, different each time, each with an arrow that shows which way it lies from where you look, and **Where I am now**, which asks your browser for your position and tells nobody else.
 
 **Layers** opens the switches. They slide in from the left and out again.
 
-**Every view has an address.** Once you move, the address bar holds your spot and the layers that are on, like `#35.67200,139.75000,1300,20,-45&on=timemachine,aerial`. Bookmark it or send it to a friend, and it opens exactly there.
+**Every view has an address.** Once you move, the address bar holds your spot, and the layers that are on whenever they differ from the start, like `#35.67200,139.75000,1300,20,-45&on=timemachine,aerial`. Bookmark it or send it to a friend, and it opens exactly there.
 
 ## Solid houses, and houses you can walk into
 
@@ -47,10 +49,10 @@ Wherever a country or city has opened its own data, the world uses it, and credi
 
 - **Time machine.** Old maps and photographs under your feet: Prague from 1791, France from 1756, Switzerland for every single year since 1844, western Germany from 1836, Vienna in 1938, Japan from 1945. Anywhere else it looks for old maps that volunteers have pinned to the ground on Wikimedia Commons. Where houses have dates, only those already built stand up.
 - **How old is each house?** From registers in Czechia, and from OpenStreetMap everywhere else. Amsterdam is complete.
-- **Aerial photo of this country.** The national survey's own photo in 16 countries and territories, a satellite elsewhere.
+- **Aerial photo of this country**, on from the start. The national survey's own photo in 16 countries and territories, on the ground and on the roofs of the houses. Elsewhere a satellite shows the land from high up, and the drawn map takes over near the ground.
 - **Rings of growth**, **Where the water has been**, **The land without houses** and **Infrared eyes** work on the whole planet, and are sharper in Prague.
 - **River levels** in six countries, and the flow of any river on Earth by a click.
-- **Property boundaries** in six countries. **Live cameras** on four continents.
+- **Property boundaries** in six countries. **Live cameras** on three continents.
 
 ## Good switches to try first
 
@@ -77,7 +79,7 @@ To build a stream into the world for everyone, add one block to `layers/streams.
 
 - **Two layers need a website.** *Weather balloons in flight* and *Railways in detail* refuse pages opened from a disk. They work at the address above.
 - **Starlink swarm** comes from a list that CelesTrak gives out once every two hours. If you clear the browser data in between, wait a little.
-- **What is real and what is not.** Streets, building outlines, terrain and everything in the layers are real data. So are roof shapes, wall and roof materials and heights wherever OpenStreetMap has them, and the rooms, doors and floors of the houses you can enter. Invented to fill the gaps: facades and windows, the trees in parks, a roof shape where none is mapped, and the height of a house nobody has measured (it takes the usual height of the measured houses round it). Inside a house the height of a storey, the colours and the ceilings are invented, and a room without a mapped door gets one towards the corridor. A house without a mapped entrance gets one, and its sign says so. A butterfly's journey is invented too: only its words and its birthday are real.
+- **What is real and what is not.** Streets, building outlines, terrain and everything in the layers are real data. So are roof shapes, wall and roof materials and heights wherever OpenStreetMap has them, and the rooms, doors and floors of the houses you can enter. Where an aerial photo is on, what you see on the ground and on the roofs is the photo itself: the roofs read it from straight above, so a tall house can wear its picture a few metres off. Over a photo the trees keep their leaves all year, because the photo was taken in summer. Invented to fill the gaps: facades and windows, the trees in parks, a roof shape where none is mapped, and the height of a house nobody has measured (it takes the usual height of the measured houses round it). Inside a house the height of a storey, the colours and the ceilings are invented, and a room without a mapped door gets one towards the corridor. A house without a mapped entrance gets one, and its sign says so. A butterfly's journey is invented too: only its words and its birthday are real.
 - **The far north and south.** The map data ends at 85 degrees, so you can fly to Svalbard and the coast of Antarctica but not stand on the poles.
 - **Thin places.** Where few volunteers have mapped, towns have fewer houses and layers have less to show. The world says so instead of pretending.
 - **If the picture stutters**, the world lowers its own detail after a few seconds, checks whether that helped, and takes the step back if it did not. If your graphics card resets, it picks up where you were.
@@ -92,6 +94,7 @@ The world is the picture and the interface is its caption. It keeps to the left 
 - **One colour** besides chalk white: the colour of the sunlight where you are. Straw at noon, amber at the golden hour, silver at night.
 - **A place is announced when you arrive**, in large letters for a few seconds, the way a film titles a new scene. Nothing else moves unless you did something.
 - **The picture is treated like film:** soft edges, a little glow round bright light, darker corners, a fine grain.
+- **Photographed where it can be, drawn where it cannot.** Nothing brings a place home like its own roofs, lawns and tram tracks, so the photo comes first. The walls are still invented, and beside a photo they are kept plain, so they do not shout over what is real. The drawn map remains one press away, and it is what you see wherever no country has opened its photo.
 
 All of it is in `css/style.css`, with the reasons written at the top.
 
