@@ -165,9 +165,9 @@
         OW.phys.near(lat, lon, MS * 0.72, -1e9, (c, b, x, z) => { if (!W.standing(c, b)) return; const o = c.o, ring = (a, i0, i1) => { for (let i = i0; i < i1; i++) { const px = (a[i * 2] - x) * k + MN / 2, py = (a[i * 2 + 1] - z) * k + MN / 2; if (i === i0) mx.moveTo(px, py); else mx.lineTo(px, py); } mx.closePath(); }; mx.beginPath(); ring(o.ring, o.start[b], o.start[b + 1]); if (o.hown) for (let h = o.hown[b]; h < o.hown[b + 1]; h++) ring(o.hole, o.hstart[h], o.hstart[h + 1]); mx.fill('evenodd'); mx.stroke(); });
         mt.needsUpdate = true; };
       on.frame(() => {
-        const car = OW.controls.car, drive = cam.mode === 'drive' && !cam.flight && car && car.body && car.body.visible, walk = cam.mode === 'walk' && !cam.flight && !cam.inside;
-        if (!OW.mesh.live || !(drive || walk)) { part.w = 0; return; }
-        const lat = drive ? car.lat : cam.lat, lon = drive ? car.lon : cam.lon; OW.frame.toWorld(lat, lon, drive ? car.h : cam.floor ?? cam.h - 1.7, tw); part.set(tw[0], tw[1], tw[2], drive ? 7 : 5); OW.U.uPartH.value = drive ? 5 : 9;
+        const car = OW.controls.car, drive = cam.mode === 'drive' && !cam.flight && car && car.body && car.body.visible, walk = cam.mode === 'walk' && !cam.flight && !cam.inside, low = cam.mode === 'fly' && !cam.flight && !cam.inside && cam.agl < 40 && (cam.speed || 0) < 25; /* low: hovering among the trees. The space then opens round your head, so that a crown you drift into does not swallow the picture */
+        if (!OW.mesh.live || !(drive || walk || low)) { part.w = 0; return; }
+        const lat = drive ? car.lat : cam.lat, lon = drive ? car.lon : cam.lon; OW.frame.toWorld(lat, lon, drive ? car.h : low ? Math.max(cam.h - 3.2, cam.ground ?? -1e9) : cam.floor ?? cam.h - 1.7, tw); /* never below the ground: the photographed ground itself stays */ part.set(tw[0], tw[1], tw[2], drive ? 7 : low ? 4.5 : 5); OW.U.uPartH.value = drive ? 5 : low ? 6.4 : 9;
         if (!mAt || mKey !== W.stats.buildings || G.distance(mAt[0], mAt[1], lat, lon) > 14) plan(lat, lon);
         OW.frame.toWorld(mAt[0], mAt[1], 0, tw); sbox.set(tw[0], tw[2], 1 / MS);
       });
