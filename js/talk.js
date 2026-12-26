@@ -88,7 +88,7 @@ ${re ? '' : '<label><input type="radio" name="to" value="keeper"><span><b>The ke
     fill(f);
   });
   /* a word of thanks that goes away by itself, where the card stands */
-  let toastT = 0; const toast = t => { const p = $('#tip'); if (!p) return; p.innerHTML = `<b>${esc(t)}</b>`; p.hidden = false; p.style.transform = `translate(${Math.max(16, innerWidth - 420)}px, 84px)`; clearTimeout(toastT); toastT = setTimeout(() => { p.hidden = true; }, 4200); };
+  let toastT = 0; const toast = t => { const p = $('#tip'); if (!p) return; p.innerHTML = `<b>${esc(t)}</b>`; p.hidden = false; p.style.transform = `translate(${Math.max(16, Math.round((innerWidth - p.offsetWidth) / 2))}px, 76px)`; /* top middle, clear of the card */ clearTimeout(toastT); toastT = setTimeout(() => { p.hidden = true; }, 4200); };
 
   /* ---- your letters: every thing people wrote to you about, and every thing you wrote about, one thread each ---- */
   T.letters = () => signedIn(async () => {
