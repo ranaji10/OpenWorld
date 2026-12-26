@@ -203,7 +203,8 @@ void main() {
      found out, everything that is no house opens before you: in a round shaft about a walker, and about a car, whatever
      stands above the ground and outside the outlines of the houses (uSolid, a small plan of them kept by js/mesh.js) is
      left out of the picture, with a stippled edge. The flat photo of the ground shows there instead. The shaft is a few
-     metres high, so the crown of a tree opens over your head as well. */
+     metres high, so the crown of a tree opens over your head as well. A graphics card draws a picture with holes in it
+     more slowly, so only the few pieces that reach into the shaft are drawn that way (PART, set by js/mesh.js). */
   const photoVS = AIRV + /* glsl */ `
 varying vec3 vP, vUp; varying vec2 vUv;
 void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vUv = uv; vUp = normalize(p.xyz - uEarth); air(vP); gl_Position = projectionMatrix * viewMatrix * p; }`;
@@ -211,7 +212,9 @@ void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vUv = uv; v
 uniform sampler2D uMap, uSolid; uniform vec3 uSolidBox; uniform vec4 uPart; uniform float uGlow, uPartH; varying vec3 vP, vUp; varying vec2 vUv;
 void main() {
   vec3 up = normalize(vUp);
+#ifdef PART
   if (uPart.w > 0.) { vec3 d = vP - uPart.xyz; float h = dot(d, up), r = length(d - up * h); if (r < uPart.w && h > .3 && h < uPartH) { vec2 q = (vP.xz - uSolidBox.xy) * uSolidBox.z + .5; float house = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. ? textureLod(uSolid, q, 0.).r : 0.; if (house < .5 && hash1(floor(gl_FragCoord.xy)) > smoothstep(uPart.w * .72, uPart.w, r)) discard; } }
+#endif
   vec3 alb = texture(uMap, vUv).rgb * (1. - .6 * uGlow);
   vec3 c = alb * once(litBy(up, up, 1.)) + lamp(alb * uGlow * mix(.25 + .5 * uCloud, 1., vNit));
   gl_FragColor = vec4(tone(veil(c)), 1.);

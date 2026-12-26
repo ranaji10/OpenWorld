@@ -404,7 +404,7 @@ void main() { vec4 t = texture(uTex, vQ); if (t.a < .5) discard; vec3 c = pow(t.
   const me = OW.me, KEY = 'openworld.streams', BY = 'openworld.by', mem = new Map(), docs = new Map(); // docs: what the shelf holds, by the name of its switch; mem: what is too big to keep
   const local = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]').map(s => (s.kind ? s : { ...s, kind: s.url ? 'feed' : 'file', ref: s.url || '' })); } catch (e) { return []; } }, keepLocal = l => { try { localStorage.setItem(KEY, JSON.stringify(l)); return true; } catch (e) { return false; } };
   const cur = id => docs.get(id) || local().find(s => s.id === id) || mem.get(id) || {};
-  const byName = () => { let n = ''; try { n = localStorage.getItem(BY) || ''; } catch (e) { /* then the name Google gave */ } return H.short(n || (me.user && me.user.name) || 'A weaver', 40); };
+  const byName = () => { let n = ''; try { n = localStorage.getItem(BY) || ''; } catch (e) { /* then the name Google gave */ } return H.short(n || (me.user && me.user.name) || 'A weaver', 39); }; /* 39 and the dots that stand for the rest: the shelf takes 40 */
   const here = () => ({ lat: +cam.lat.toFixed(5), lon: +cam.lon.toFixed(5), name: OW.here.city || OW.here.country || 'where it was let go' });
   const show = d => { if (OW.ui && OW.ui.addLayer) OW.ui.addLayer(d); return d; };
   const drop = id => { L.turnOff(id); const d = L.byId.get(id); if (d) { L.byId.delete(id); L.list.splice(L.list.indexOf(d), 1); } mem.delete(id); if (OW.ui && OW.ui.dropLayer) OW.ui.dropLayer(id); };

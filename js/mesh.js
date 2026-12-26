@@ -108,6 +108,7 @@
       }
       if (live) thin = show.length > AIM ? Math.min(5, thin + 0.2) : show.length < AIM * 0.7 ? Math.max(0, thin - 0.05) : thin;
       const now = new Set(show); for (const n of shown) if (!now.has(n) && n.mesh) n.mesh.visible = false; for (const n of show) { n.mesh.visible = true; n.used = tick; } shown.clear(); fine = []; for (const n of show) { shown.add(n); if (n.r < FINE || !n.vis) fine.push(n); }
+      const pw = OW.U.uPart.value; for (const n of show) { let near = false; if (pw.w > 0) { OW.frame.toWorld(n.lat, n.lon, n.c[2], P); near = Math.hypot(P[0] - pw.x, P[1] - pw.y, P[2] - pw.z) < n.r + pw.w + 8; } const m = n.mesh.material; if (!!m.defines.PART !== near) { if (near) m.defines.PART = 1; else delete m.defines.PART; m.needsUpdate = true; } } /* only the pieces that reach into the shaft round walker or car are drawn with holes: that way of drawing is slower */
       asks.sort((a, b) => a[0] - b[0]); let busy = jobs.size; for (const [, n] of asks) { if (busy >= (small ? 5 : 12)) break; if (want(n)) busy++; }
       for (const [id, j] of jobs) if (j.n.wanted < tick - 8) { j.n.w.postMessage({ type: 'drop', id }); } // nobody is waiting for it any more
       if (loaded > MAX && tick % 4 === 0) { const old = [], grace = loaded > MAX * 1.4 ? 2 : 14; for (const n of nodes.values()) if (n.state === 2 && n.used < tick - grace && !shown.has(n)) old.push(n); old.sort((a, b) => a.used - b.used); for (const n of old) { if (loaded <= MAX * 0.85) break; forget(n); } } // what has not been needed for a moment goes first; when far over, at once

@@ -38,7 +38,7 @@
   T.mail = async fresh => { if (!uid()) return []; if (mail && !fresh && Date.now() - mailAt < 45000) return mail; const [a, b] = await Promise.all([me.db.find('words', [['to', uid()]], true, 150), me.db.find('words', [['from', uid()]], true, 150)]), seen = new Set(); mail = [...a, ...b].filter(w => !seen.has(w.id) && seen.add(w.id)).sort((x, y) => x.at - y.at); mailAt = Date.now(); count(); return mail; };
   const count = () => { const u = uid(), since = readAt(); T.unread = u && mail ? mail.filter(w => w.to === u && w.from !== u && w.at > since).length : 0; if (OW.ui && OW.ui.who) OW.ui.who(); };
   const send = async (ref, text, mode, re) => {
-    const at = Date.now(), u = uid(), base = { weave: ref.weave, about: ref.about, title: H.short(ref.title || '', 78), from: u, by: H.short(myName(), 40), at }; if (isFinite(ref.lat) && isFinite(ref.lon)) { base.lat = +(+ref.lat).toFixed(5); base.lon = +(+ref.lon).toFixed(5); }
+    const at = Date.now(), u = uid(), base = { weave: ref.weave, about: ref.about, title: H.short(ref.title || '', 78), from: u, by: myName().slice(0, 40), at }; if (isFinite(ref.lat) && isFinite(ref.lon)) { base.lat = +(+ref.lat).toFixed(5); base.lon = +(+ref.lon).toFixed(5); }
     if (mode === 'keeper') return me.db.add('reports', u + '_' + Math.floor(at / 60000), { ...base, why: text.slice(0, 500) });
     const d = { ...base, owner: ref.owner, to: re ? re.from : ref.owner, text: text.slice(0, 1000), open: mode === 'open' }; if (re) d.re = re.id;
     await me.db.add('words', u + '_' + Math.floor(at / 15000), d); const w = { id: u + '_' + Math.floor(at / 15000), ...d }; if (mail) mail.push(w); return w;
