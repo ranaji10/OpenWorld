@@ -498,10 +498,10 @@ OW.workerMain = function () {
     const demPx = 256 * 2 ** (z - D.z) / D.n, st = Math.max(1, demPx), q = 1 / (256 * s), inv = 1 / (2 * st * mpp);
     const mask = new Uint8Array(256 * 256 * 4);
     for (let b = 0, i = 0; b < 256; b++) {
-      const my = (y + (b + 0.5) / 256) / s;
+      const my = (y + (b + 0.5) / 256) / s, level = (y === s - 1 && b > 252) || (y === 0 && b < 3); /* the rows next to where the map ends: the last one is stretched all the way to the pole, and whatever slope it had would light that whole wedge. They are taken as level ground */
       for (let a = 0; a < 256; a++, i += 4) {
         const mx = (x + (a + 0.5) / 256) / s;
-        const dx = (hAt(D, mx - st * q, my) - hAt(D, mx + st * q, my)) * inv, dz = (hAt(D, mx, my - st * q) - hAt(D, mx, my + st * q)) * inv, l = 1 / Math.sqrt(1 + dx * dx + dz * dz);
+        const dx = level ? 0 : (hAt(D, mx - st * q, my) - hAt(D, mx + st * q, my)) * inv, dz = level ? 0 : (hAt(D, mx, my - st * q) - hAt(D, mx, my + st * q)) * inv, l = 1 / Math.sqrt(1 + dx * dx + dz * dz);
         mask[i] = M[i]; mask[i + 1] = M[i + 1]; mask[i + 2] = 127.5 + 127 * dx * l; mask[i + 3] = 127.5 + 127 * dz * l;
       }
     }
