@@ -254,7 +254,7 @@ body.in #top, body.in #dock, body.in #rail, body.in #tips, body.in #stick, body.
 
 /* ---- who is weaving, and the loom: signing in, choosing a way to weave, saying who may see it ---- */
 #who.in { border-color: rgba(244, 239, 230, .55); }
-.switch em { margin-left: auto; padding-left: 10px; font-style: normal; font-weight: 500; font-size: 12px; color: var(--haze); white-space: nowrap; }
+.switch em, .switch small { margin-left: auto; padding-left: 10px; font-style: normal; font-weight: 500; font-size: 12px; color: var(--haze); white-space: nowrap; }
 #loom { width: min(560px, calc(100vw - 24px)); max-height: 88vh; padding: 24px 28px 26px; border: 1px solid var(--line); border-top-color: var(--sun); background: #1b1917; color: var(--chalk); }
 #loom::backdrop { background: rgba(10, 9, 8, .62); } #loom > form { float: right; } #loom h2 { margin: 0 0 10px; font: 400 36px/1.05 var(--serif); }
 #loom h3 { margin: 10px 0 6px; font: italic 400 25px/1.15 var(--serif); } #loom p { margin: 0 0 12px; color: rgba(244, 239, 230, .88); max-width: 58ch; }

@@ -94,6 +94,7 @@
   H.box = (lat, lon, km) => { const a = (km / 111.2), b = a / Math.max(0.05, Math.cos(lat * G.D2R)); return { s: Math.max(-90, lat - a), n: Math.min(90, lat + a), w: Math.max(-180, lon - b), e: Math.min(180, lon + b) }; }; // stops at the date line and the poles, which the public services do not cross
   H.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   H.plain = s => { const d = new DOMParser().parseFromString(String(s ?? ''), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
+  H.privacy = () => new URL('privacy.html', location.href.split(/[?#]/)[0]).href; /* beside the page itself, also in a test build, whose files come from elsewhere */
   H.short = (s, n = 220) => { s = String(s ?? ''); return s.length > n ? s.slice(0, s.lastIndexOf(' ', n) > n * 0.6 ? s.lastIndexOf(' ', n) : n) + '…' : s; };
   H.ago = t => { const s = (Date.now() - new Date(t)) / 1000; return s < 0 ? 'soon' : s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' minutes ago' : s < 129600 ? Math.round(s / 3600) + ' hours ago' : Math.round(s / 86400) + ' days ago'; };
   H.date = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); };

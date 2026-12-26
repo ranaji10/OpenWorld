@@ -10,7 +10,7 @@ No installation and no server of its own: everything is plain files in this fold
 
 Use the address above, or double-click `index.html` in this folder. You need an internet connection and a browser with graphics acceleration on. It was tested in Brave on Windows.
 
-A title comes first. Once the map behind it has unfolded, press **Enter**. You start above your own town, with the weather, sun and moon of this very minute. From there the whole Earth is open. An address that somebody sent you skips the title and opens at its spot.
+A title comes first. Once the map behind it has unfolded, press **Enter**. On a first visit three short screens follow, one question each: where to begin (your own town, a famous place, or any place you type), what is true of that place this minute (weather, sunset, how many layers of open data it has, what people left nearby), and how you would like to go about (on foot, flying, by car). Back and Skip stand in the corners. After that visit the title alone remains. You start above your own town, with the weather, sun and moon of this very minute. From there the whole Earth is open. An address that somebody sent you skips the title and opens at its spot.
 
 The world never asks where you are. It uses your browser's location only if you allowed that on an earlier visit. Otherwise it takes the town your internet address points to, and failing that the city your clock is set to. If nothing can be read, you start above Dejvice in Prague, where this world began.
 
@@ -18,11 +18,13 @@ The world never asks where you are. It uses your browser's location only if you 
 
 | | |
 |---|---|
-| Drag | look around |
+| Drag | look around. From high above, a drag moves the Earth under you instead, and Shift with a drag looks around |
 | W A S D or arrows | move, with Shift to go faster |
 | E and Q | rise and sink |
 | Scroll | zoom, all the way out to orbit |
-| Double-click | go to that spot |
+| Double-click | go to that spot. From orbit it brings the spot into the middle and comes closer |
+| Click on a thing | opens what it has to say and takes you to it |
+| N | north up, with the middle of the picture kept where it is |
 | F | switch between walking and flying |
 | G | get into the car, or out of it. W and S are its pedals, A and D steer, Shift goes faster |
 | Page Up, Page Down | one floor up or down, inside a house |
@@ -32,13 +34,19 @@ The scale on the right jumps between street, rooftops, city, country and orbit, 
 
 **Drive**, beside Walk and Fly, sets a small car down where you are. It follows the ground anywhere on Earth, houses stop it, and you ride behind it and can look round. On a phone the stick becomes pedals and wheel.
 
-**Photo** switches between the world as a plane photographed it and the world as a drawn map.
+**The compass**, top right, shows where north is and turns you to it when pressed.
+
+**Walk, Fly and Drive look for room.** Walk sets you down on open ground near the spot below you, facing the open view, never inside a hedge or a tree. Fly rises from a spot with open sky above it; from inside a house it first takes you out by the door you came in. Leave brings you out by that same door.
+
+**The world as a plane photographed it** is a layer (*Aerial photo of this country*, on from the start). Switch it off for the drawn map.
 
 **Something new** takes you to a thing somebody wove into the world that you have not seen yet: first among the streams that are on, then by opening one you have never opened.
 
 **Go to a place** takes any place, address or coordinates (latitude first, such as `50.10, 14.39`). Click into it and it offers eight places from around the world, different each time, each with an arrow that shows which way it lies from where you look, and **Where I am now**, which asks your browser for your position and tells nobody else.
 
-**Layers** opens the switches. They slide in from the left and out again.
+**Layers** opens the switches. They slide in from the left and out again. The list follows the place: a layer that has nothing to show where you are steps back, and a line at the foot of the list brings all of them back. A layer whose source is free for personal use only says so in its row.
+
+**The credits** at the bottom are one line: OpenStreetMap, and how many more open sources are in the picture. Point at it, or press it, and it opens into all of them.
 
 **Every view has an address.** Once you move, the address bar holds your spot, and the layers that are on whenever they differ from the start, like `#35.67200,139.75000,1300,20,-45&on=timemachine,aerial`. Bookmark it or send it to a friend, and it opens exactly there.
 
@@ -46,7 +54,9 @@ The scale on the right jumps between street, rooftops, city, country and orbit, 
 
 Houses are solid. You cannot walk or fly through a wall: you slide along it. Roofs carry you, so you can land on one, walk across it, and fall off its edge. Passages under houses can be walked through.
 
-Where somebody has mapped the inside of a house in OpenStreetMap (rooms, corridors, doors, each with its floor), the house is open. A **lit doorway** in its wall and a sign above it mark each way in. Walk through, or press **Go in** when you stand near. Inside you walk between the real walls and through the real doors, the rooms carry their names, and the arrows beside the name of the house take you to its other floors. Libraries, stations, shopping centres and universities are the most likely to be mapped. The National Technical Library, a short walk from where you start, is one.
+Where somebody has mapped the inside of a house in OpenStreetMap (rooms, corridors, doors, each with its floor), the house is open. A **lit doorway** in its wall and a sign above it mark each way in. Walk through, or press **Go in** when you stand near. Inside you walk between the real walls and through the real doors, the rooms carry their names, and the arrows beside the name of the house take you to its other floors. Libraries, stations, shopping centres and universities are the most likely to be mapped. The National Technical Library, a short walk from where you start, is one. *Go to a place* lists the nearest houses you can walk into.
+
+**What a house holds hangs on its walls.** When the house is known to Wikidata (a museum, a library, a gallery), the works that Wikidata says are kept there, and photographs from the house's own category on Wikimedia Commons, hang in frames on the walls of the floor you are on, each with a plate that names it, its maker and its licence. Only freely licensed pictures are used. Where nothing is known, the walls stay bare.
 
 Roofs have the shape that OpenStreetMap gives them, and where nobody has written one down, a shape that fits the outline of the house and the part of the world it stands in.
 
@@ -56,6 +66,7 @@ Some cities have had themselves photographed from all sides and built into one t
 
 - **Open today: Prague**, the model of 2023 by IPR Praha (CC BY 4.0), read live from the city's own scene service. From the air the city is itself. On foot it is the real place too, though parked cars and trees are frozen lumps, as in every model made from aerial photos.
 - **How it stays fast.** The model is a tree of pieces. What decides which pieces are drawn is how large they appear on the screen, so the picture holds about the same number at any height (70 to 90 on a laptop). Workers fetch and unpack them; the page hands the graphics card two a picture at most; pieces not looked at are forgotten.
+- **It opens round you.** What stops you in such a city is its houses and nothing else. So that this can be seen and not only found out, everything that is no house (parked cars, hedges, the crown of a tree) is left out of the picture in a small round space about a walker and about a car, with a stippled edge.
 - **What steps aside.** The land is not drawn where a piece of the model is in the picture. Drawn houses and trees leave by the sixteenth of a block, once fine pieces stand over all of it. Until a piece has arrived, the drawn world is simply still there. Houses stay solid: what stops you is their outline.
 - **It steps aside itself** while another map is laid on the ground (the time machine, parcels, a track), because the model would hide it, and when the aerial photo is switched off.
 - **Another city is one line** in the table at the top of `js/mesh.js`, if its model is an Esri I3S scene service holding an integrated mesh (version 1.7 or later, Web Mercator or WGS 84) under an open licence. Models that are only offered as downloads (Helsinki, Berlin, Polish cities) need converting and a place to host them first.
@@ -66,7 +77,7 @@ Wherever a country or city has opened its own data, the world uses it, and credi
 
 - **Time machine.** Old maps and photographs under your feet: Prague from 1791, France from 1756, Switzerland for every single year since 1844, western Germany from 1836, Vienna in 1938, Japan from 1945. Anywhere else it looks for old maps that volunteers have pinned to the ground on Wikimedia Commons. Where houses have dates, only those already built stand up.
 - **How old is each house?** From registers in Czechia, and from OpenStreetMap everywhere else. Amsterdam is complete.
-- **Aerial photo of this country**, on from the start. The survey's own photo in 22 countries and territories, whole or in part, on the ground and on the roofs of the houses. Elsewhere a satellite shows the land from high up. Near the ground the drawn map takes over there, and bare land such as desert, rock and open country keeps the colours the satellite saw.
+- **Aerial photo of this country**, on from the start. The survey's own photo in 22 countries and territories, whole or in part, on the ground and on the roofs of the houses. Elsewhere a satellite shows the land from high up. Near the ground the drawn map takes over there, bare land such as desert, rock and open country keeps the colours the satellite saw, and every roof takes the hue the satellite saw at that house (ten metres to a dot, so a hue and no more). The sharpest picture of the whole world that is open is that satellite's; anything sharper is a country's own photo.
 - **Rings of growth**, **Where the water has been**, **The land without houses** and **Infrared eyes** work on the whole planet, and are sharper in Prague.
 - **River levels** in six countries, and the flow of any river on Earth by a click.
 - **Property boundaries** in six countries. **Live cameras** on three continents.
@@ -99,21 +110,26 @@ A stream is anything of yours that was never meant for a map: your posts, your p
 | A feed or a table on the web | the address of a blog, a podcast, a newsletter, a Google Sheet published to the web | placed where it carries a position, butterflies otherwise |
 | A 3D model | the address of a `.glb` file on the web | the model itself, standing where you were looking |
 | A note, left right here | a few words, and a link if you like | a page standing at the spot you are looking at |
+| Pictures, as an exhibition | links, one to a line: a picture shared from Google Drive (*Anyone with the link*), a category on Wikimedia Commons, or the address of any picture on the web. Or pictures from this device | boards in a ring where you stand. Pictures from the device that carry their position inside them (most phone photos do) stand where they were taken |
 | A file from this computer | RSS, Atom, JSON, CSV, GeoJSON, GPX, a list, a text, or a 3D model (`.glb`) | the same as a feed; a text becomes one page, a model stands where you were looking. You can also drop the file onto the world |
 
 - **Private or public.** Each time you weave, you are asked who may see it. *Private* is for you alone, on every device you sign in on. *Public* puts it in the list of streams of every visitor, with a name of your choice beside it. You can change your mind at any time, where the stream is switched on and off, and you can take the stream out again there.
 - **What is kept.** For a stream from an account or an address, only the name or address you gave, the title, your choice of private or public, and the spot you stood on. The posts and photos themselves are read afresh from their home each time. Notes are kept as you wrote them. A file is never uploaded: it stays in the browser you chose it in.
 - **Things that carry a position** are set down where they belong, and tracks are drawn on the ground. **Everything else becomes a butterfly**, with a wing pattern drawn from its own words. At first they all stay around you. Let them go, and each one starts from where you stood on the day it was written, and wanders off at the pace of a real one.
 - **Each thing is shown as what it is.** A thing with a place is a sign there. A note is a page standing at its spot. A text (a letter, a report) stays whole and becomes one page where you wove it in, to walk up to and read. Pictures without a place become an exhibition: boards in a ring. Only what is left becomes butterflies. A list is still a list: lines that begin with a dash or a number, or a column of short lines.
-- **Shown as.** Where your stream is switched on and off you can ask for another form: butterflies, signs in a ring, an exhibition, pages. When you weave you can also say it in plain words ("as an exhibition, public"); the page listens for a few words, and passes anything else to an AI if you have connected one.
+- **What a machine wrote becomes a cloth.** A system log, a stack trace, a dump of data is not a page to read. It is woven into a cloth that hangs between two poles where you stood: its lines are the threads, errors glow red, warnings amber, times silver. The card tells what it is made of and keeps the full text folded away.
+- **Google Photos albums** cannot be read by a web page: Google gives album links to no site but its own. Share the pictures from Google Drive instead, or choose them from the device.
+- **Shown as.** Where your stream is switched on and off you can ask for another form: butterflies, signs in a ring, an exhibition, pages, a cloth. When you weave you can also say it in plain words ("as an exhibition, public"); the page listens for a few words, and passes anything else to an AI if you have connected one.
 - **A 3D model** is read by the page itself and lit by the same sun as everything else. Its size, the way it faces, its height above the ground and a little life (standing, turning, floating, or wandering about and resting at night) are set where it is switched on and off. A model from a file stays in your browser; one given by its address can be public. Read: plain `.glb` files with colours, one picture per material and colours per corner. Not yet: moving skeletons, and files packed with Draco or Meshopt.
 - **The world does not fill up.** Everything woven in passes through one curator (`js/crowd.js`). The picture holds a fixed number of woven marks, however many there are; where several fall on one spot, one stands for all and says how many; every weaver gets a first mark in before anybody gets a second; and what you have not seen comes before what you have. A thing counts as seen once you have opened it or stood by it; that is remembered in your browser only, as check marks, and sent nowhere.
-- **Notes people left.** Every public note stands in the world for every visitor, as part of one layer that is on from the start. Each can be reported from its own card.
+- **Notes people left.** Every public note stands in the world for every visitor, as part of one layer that is on from the start.
+- **Talking about what was left.** Whoever is signed in can answer a public thing from its card: *Say something here* puts words beside it for every visitor, under a name; *Write to* sends a letter that only its writer and the person who left the thing can read. Nothing goes by post: a number beside your name, top right, says letters wait, and you answer there. What you wrote you can remove; the owner of a thing can remove what was said beside it.
+- **The keeper.** One account looks after what stands in public. A visitor who finds something wrong tells the keeper from the same sheet. The keeper's desk (under the keeper's name) shows those reports, the public shelf and the public words, and can take a thing off the shelf (it stays its owner's, private), remove a note or remove words. It cannot read letters or private streams.
 - **Also kept with your account:** one private entry that holds whether the welcome has been shown. Deleting the account deletes it too.
 - **Your account** is your Google name and picture, nothing more. Under **Sign in** you can sign out, or delete the account together with everything you wove in.
 - **Instagram, Facebook, TikTok, LinkedIn and Spotify** let a page read what you posted there only after they have approved that page, and this one is not approved by any of them. Until then, ask them for the copy of your data that they must hand you, and weave in the files from that copy.
 
-A public stream appears for everybody at once, and nobody reads it first. Each one carries a button to tell the keeper of the site that something is wrong with it, which opens an issue in this repository. The owner of the site can remove any stream in the Firebase console.
+A public stream appears for everybody at once, and nobody reads it first. Every visitor who is signed in can tell the keeper that something is wrong with it, and the keeper can take it off the shelf from the keeper's desk.
 
 To build a stream into the world for everyone, add one block to `layers/streams.js`. The Butterfly Effect there is the example, and the tools are described at the top of `js/weave.js`.
 
@@ -150,9 +166,9 @@ All of it is in `css/style.css`, with the reasons written at the top.
 
 The folder is the website. It lives in the repository [ranaji10/OpenWorld](https://github.com/ranaji10/OpenWorld), and GitHub Pages serves the `main` branch as it is, at no cost. To publish a change, commit it to `main`. In `index.html`, every file name ends in `?v=` and a date: replace that date everywhere in the file when you publish, so returning visitors never get a mix of old and new files.
 
-`dev.html?b=<branch or commit>` runs the world from any other branch or commit, to try a change before it goes live.
+`dev.html?b=<branch or commit>` runs the world from any other branch or commit, to try a change before it goes live. Add `&first` (or `?first` on the site itself) to be shown the way in again as on a first visit.
 
-**Accounts and the shelf of streams** are the only part that is not a plain file. They live in a Firebase project, `open-world-earth`, on Google's no-cost Spark plan, which has no billing account and so cannot charge anything: if a free quota runs out, weaving pauses until the next day. Sign-in is Firebase Authentication with Google as the only provider. The streams are documents in Cloud Firestore, kept in the European Union. Who may read and write what is decided by the rules in `firestore.rules`; the copy in this folder is for reading, and the one that counts is published in the Firebase console. The block `firebase: { … }` in `index.html` only names the project. It is not a secret. To run a copy of this world with accounts of your own, create a Firebase project, switch on Google sign-in and Firestore, add your site's address to the authorised domains, publish the rules and put your project's block there. Without that block the world works as before and simply offers no sign-in.
+**Accounts and the shelf of streams** are the only part that is not a plain file. They live in a Firebase project, `open-world-earth`, on Google's no-cost Spark plan, which has no billing account and so cannot charge anything: if a free quota runs out, weaving pauses until the next day. Sign-in is Firebase Authentication with Google as the only provider. The streams are documents in Cloud Firestore, kept in the European Union. Who may read and write what is decided by the rules in `firestore.rules`; the copy in this folder is for reading, and the one that counts is published in the Firebase console. The rules also name the keeper, by the account's Firebase user id (Authentication, Users, in the console): put your own there. `privacy.html` says in plain words what is kept and who can read it. The block `firebase: { … }` in `index.html` only names the project. It is not a secret. To run a copy of this world with accounts of your own, create a Firebase project, switch on Google sign-in and Firestore, add your site's address to the authorised domains, publish the rules and put your project's block there. Without that block the world works as before and simply offers no sign-in.
 
 **Before you earn money from it**, open `index.html` and change `commercial: false` to `commercial: true`. That hides the eight layers whose sources are for personal or non-commercial use only, and takes the weather from a service that allows paid use:
 
@@ -197,7 +213,9 @@ A card can also hold a picture (`img: 'photos/bench.jpg'`), rows of facts and a 
 | `js/` | the engine: streaming, drawing, sky, controls, markers, interface, `weave.js` for streams and the ways to weave, `me.js` for accounts, `near.js` for the town you start over, `phys.js` for solid houses, `osm.js` and `indoor.js` for roofs and interiors |
 | `css/`, `fonts/`, `data/` | the look, the two typefaces, the icons, the star catalogue, the plate boundaries, the city of every time zone |
 | `js/mesh.js`, `js/crowd.js`, `js/model.js`, `js/guide.js` | a city as photographed in 3D; the curator that keeps woven things from crowding and remembers what you have seen; 3D models people bring; the welcome, Plus and the AI |
-| `firestore.rules` | who may read and write the streams that people wove in, see *How it is published* |
+| `js/talk.js` | what people say to each other about a thing that was woven in: words beside it, letters, reports, and the keeper's desk |
+| `firestore.rules` | who may read and write the streams that people wove in and what they say to each other, see *How it is published* |
+| `privacy.html` | what is kept about a visitor, where, and who can read it |
 | `SOURCES.md` | every source with its licence, country by country where it matters |
 | `licences/` | licence texts of the code, fonts, icons and data inside this folder |
 | `dev.html` | runs a test build, see above |

@@ -16,7 +16,8 @@ Licence terms change. Look at the source's own page before you publish something
 | Roof shapes, materials and storeys; rooms, corridors and doors inside houses | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, asked through the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) at overpass-api.de, overpass.private.coffee and overpass.openstreetmap.fr | ODbL, credit required; servers run by volunteers, fair use. The world asks one question at a time and keeps each answer for eight days |
 | Shape of the land | [Mapterhorn](https://mapterhorn.com/attribution), with [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) as backup | open data, credit required |
 | The Earth from far away | [NASA GIBS](https://earthdata.nasa.gov/gibs), Blue Marble | public domain |
-| The ground and the roofs as photographed, on from the start | The aerial photo of the country you are over, listed under *Aerial photo of this country* below; elsewhere [Sentinel-2 cloudless by EOX](https://s2maps.eu) from high up, and its colours on bare land near the ground | open, credited for each country; CC BY 4.0 |
+| The ground and the roofs as photographed, on from the start | The aerial photo of the country you are over, listed under *Aerial photo of this country* below; elsewhere [Sentinel-2 cloudless by EOX](https://s2maps.eu) (the mosaic of 2016) from high up, its colours on bare land near the ground, and its hue on every roof | open, credited for each country; CC BY 4.0 |
+| What hangs on the walls inside a house | Works that [Wikidata](https://www.wikidata.org) says are kept in that house (asked through [QLever](https://qlever.dev/wikidata) or Wikidata's own query service), and photographs from the house's category on [Wikimedia Commons](https://commons.wikimedia.org), which keeps only pictures under a free licence | Wikidata CC0; each picture under its own free licence, named on its plate with its maker |
 | Live weather \* | [Open-Meteo](https://open-meteo.com/) | CC BY 4.0, free service for non-commercial use |
 | Live weather, backup | [MET Norway](https://api.met.no/) | CC BY 4.0, also for paid use |
 | Place search and names | [Photon](https://photon.komoot.io/) by komoot, from OpenStreetMap | free, fair use |
@@ -43,11 +44,12 @@ What visitors weave in themselves is read from the place it lives, by one of the
 | Music listened to | the [ListenBrainz API](https://listenbrainz.readthedocs.io/) | CC0 |
 | Work done in the open on GitHub | the [GitHub REST API](https://docs.github.com/en/rest/activity/events), public events | GitHub's terms; sixty questions an hour from one visitor |
 | A feed, a table or a file | the address or the file you give | whatever its publisher says |
+| Pictures, as an exhibition | a picture shared from Google Drive with *Anyone with the link* (read from Google's own picture address for that file), a category on Wikimedia Commons, the address of any picture whose server lets a web page read it, or pictures from the device, which stay in the browser | each picture is its maker's; whoever hangs it answers for having the right to show it |
 
 | Accounts and the shelf of streams | Run by | Terms |
 |---|---|---|
 | Signing in | [Firebase Authentication](https://firebase.google.com/docs/auth) with Google as the only way in. Google tells the page your name and picture | [Firebase terms](https://firebase.google.com/terms); no-cost Spark plan |
-| The streams people wove in | [Cloud Firestore](https://firebase.google.com/docs/firestore), kept in the European Union (`eur3`). The rules are in `firestore.rules` | the same |
+| The streams people wove in, the words said beside them, letters, and reports to the keeper | [Cloud Firestore](https://firebase.google.com/docs/firestore), kept in the European Union (`eur3`). The rules are in `firestore.rules`; `privacy.html` says in plain words what is kept | the same |
 | The code that talks to both | [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk), fetched from Google only when somebody signs in or has signed in before | Apache 2.0 |
 
 ## Moving right now
