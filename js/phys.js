@@ -13,7 +13,7 @@
   /* every house whose outline could be within reach of a spot: fn(c, b, x, z), with the spot in that block's own metres */
   function near(lat, lon, reach, lo, fn) {
     for (const c of W.cities.values()) {
-      if (!c.ready || !c.count || lo > c.o.top + (OW.mesh && OW.mesh.live ? 90 : 0)) continue; // in a photographed city a house is as high as its photo, which can be well above the height the map gives it c.frame.toWorld(lat, lon, 0, P); const x = P[0], z = P[2], lim = c.S / 2 + 160 + reach; if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
+      if (!c.ready || !c.count || lo > c.o.top + (OW.mesh && OW.mesh.live ? 90 : 0)) continue; /* in a photographed city a house is as high as its photo, which can be well above the height the map gives it */ c.frame.toWorld(lat, lon, 0, P); const x = P[0], z = P[2], lim = c.S / 2 + 160 + reach; if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
       const g = W.grid(c), i0 = Math.floor((x - reach) / 32), i1 = Math.floor((x + reach) / 32), j0 = Math.floor((z - reach) / 32), j1 = Math.floor((z + reach) / 32); done.clear();
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const l = g.get(j * 4096 + i); if (l) for (const b of l) if (!done.has(b)) { done.add(b); fn(c, b, x, z); } }
     }
