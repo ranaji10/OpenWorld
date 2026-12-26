@@ -28,12 +28,16 @@
   const openGround = (lat, lon) => around(lat, lon, (a, b) => { const g = OW.world.heightAt(a, b); if (g === null || lump(a, b) >= 0.45 || !OW.phys.free(a, b, g + 0.45, g + EYE + 0.2, OW.phys.walkR + 0.3)) return false; for (const [e, n] of RING) { const q = G.offset(a, b, e, n); if (lump(q[0], q[1]) >= 0.7) return false; } return true; }); // a clearing: nothing for a few steps all round
   /* and the nearest spot with nothing over your head: no storey above a passage, no eaves, no crown of a tree */
   const openSky = (lat, lon, feet) => around(lat, lon, (a, b) => { const P = OW.phys, M = OW.mesh, t = M && M.live ? M.top(a, b) : null; return (t === null || t < feet + 2.4) && P.ceiling(a, b, feet + EYE) > feet + 60 && P.within(a, b, feet + 0.6, feet + 50) === null; }, 26);
+  /* Set down facing a wall, or the dark side of a tree a few steps off, you see nothing of where you are. So after a landing
+     you are turned towards the most open view, if the one you have is shut in. */
+  const sight = h => { let d = 0; for (const s of [2, 4, 7, 11, 16, 23, 32]) { const p = G.dest(cam.lat, cam.lon, h, s), g = OW.world.heightAt(p[0], p[1]); if (g === null || lump(p[0], p[1]) > 1.6 || OW.phys.within(p[0], p[1], g + 1, g + 2.6) !== null) break; d = s; } return d; };
+  const faceOpen = () => { const now = sight(cam.heading); if (now >= 16) return; let best = null, bd = now * 1.6 + 3; for (let a = 30; a < 360; a += 30) { const h = cam.heading + (a > 180 ? a - 360 : a) * 1, d = sight(h) - Math.abs(a > 180 ? a - 360 : a) / 90; if (d > bd) { bd = d; best = h; } } if (best !== null) cam.turnTo = (best + 720) % 360; };
   C.setMode = m => {
     if (m === cam.mode && !cam.flight) return;
     cam.flight = null; spot = null; cam.turnTo = null;
     if (m === 'drive') { if (cam.agl > 60) return C.flyTo({ lat: cam.lat, lon: cam.lon, agl: 6, pitch: -8, then: 'drive' }); park(); cam.mode = 'drive'; cam.fall = 0; cam.hold = null; if (OW.ui) OW.ui.mode(); return; }
     if (m === 'walk') { const f = cam.agl < 600 ? OW.phys.floor(cam.lat, cam.lon, cam.h) : null, on = f === null ? 0 : Math.max(0, f - cam.ground), p = (on < 0.6 && cam.agl < 600 && openGround(cam.lat, cam.lon)) || [cam.lat, cam.lon], hop = G.distance(cam.lat, cam.lon, p[0], p[1]); // down to whatever is right below: the roof you hover over, or the street, there on a spot that is free
-      if (cam.h - cam.ground - on > 60 || hop > 0.5) C.flyTo({ lat: p[0], lon: p[1], agl: on + EYE, pitch: -2, then: 'walk', time: cam.h - cam.ground - on > 60 ? 0 : 0.9 }); else { cam.mode = 'walk'; cam.fall = 0; } }
+      if (cam.h - cam.ground - on > 60 || hop > 0.5) C.flyTo({ lat: p[0], lon: p[1], agl: on + EYE, pitch: -2, then: 'walk', land: true, time: cam.h - cam.ground - on > 60 ? 0 : 0.9 }); else { cam.mode = 'walk'; cam.fall = 0; } }
     else { /* up and away: out by the door first if you are in a house, and from a spot with open sky, so that no ceiling, no eaves and no tree is flown through */
       if (cam.agl < 12 && OW.indoor && OW.indoor.on) OW.indoor.out(); cam.mode = 'fly';
       if (cam.agl < 12) { const feet = cam.h - EYE, p = openSky(cam.lat, cam.lon, feet) || [cam.lat, cam.lon]; C.flyTo({ lat: p[0], lon: p[1], agl: 45, pitch: Math.min(cam.pitch, -12), time: 1.6 }); } }
@@ -47,7 +51,7 @@
     const climb = Math.abs(Math.log(h1 / h0));
     let turn = ((o.heading ?? cam.heading) - cam.heading) % 360; if (turn > 180) turn -= 360; if (turn < -180) turn += 360;
     cam.mode = 'fly'; cam.v = [0, 0, 0]; zoom = 0;
-    cam.flight = { t: 0, time: o.time || clamp(1.3 + Math.log(1 + d / 400) * 0.52 + climb * 0.28, 1.4, 8.5), a: [cam.lat, cam.lon], b: [o.lat, o.lon], h0, h1, lift, head: cam.heading, turn, p0: cam.pitch, p1: o.pitch ?? cam.pitch, then: o.then, done: o.done, g0: cam.ground };
+    cam.flight = { t: 0, time: o.time || clamp(1.3 + Math.log(1 + d / 400) * 0.52 + climb * 0.28, 1.4, 8.5), a: [cam.lat, cam.lon], b: [o.lat, o.lon], h0, h1, lift, head: cam.heading, turn, p0: cam.pitch, p1: o.pitch ?? cam.pitch, then: o.then, done: o.done, land: o.land, g0: cam.ground };
     if (OW.ui) OW.ui.mode();
   };
   C.stop = () => { cam.hold = null; if (cam.flight) { const f = cam.flight; cam.flight = null; if (f.then === 'walk' && cam.agl < 40) cam.mode = 'walk'; if (OW.ui) OW.ui.mode(); } };
@@ -59,7 +63,7 @@
     if (agl <= 3 && cam.mode === 'walk' && !cam.flight) return;
     const high = agl > 1e6, want = high ? -89 : agl > 20000 ? -52 : agl > 700 ? -34 : agl > 30 ? -16 : -4, head = cam.heading;
     const reach = cam.pitch < -80 ? 0 : Math.min(cam.agl / Math.tan(clamp(-cam.pitch, 4, 89) * G.D2R), 6 * cam.agl, 4e5), s = G.dest(cam.lat, cam.lon, head, reach);
-    if (agl <= 3) return C.flyTo({ lat: s[0], lon: s[1], agl: EYE, pitch: -2, then: 'walk' }); // down to the street: onto that very spot
+    if (agl <= 3) return C.flyTo({ lat: s[0], lon: s[1], agl: EYE, pitch: -2, then: 'walk', land: true }); // down to the street: onto that very spot
     const back = high ? 0 : Math.min(agl / Math.tan(-want * G.D2R), agl * 4), p = G.dest(s[0], s[1], reach > 1 ? G.bearing(s[0], s[1], cam.lat, cam.lon) : head + 180, back);
     C.flyTo({ lat: p[0], lon: p[1], agl, pitch: want, heading: high ? 0 : head });
   };
@@ -135,7 +139,7 @@
       const far = smooth(3e5, 3e6, agl); cam.pitch = clamp((f.p0 + (f.p1 - f.p0) * smooth(0.1, 0.95, t)) * (1 - far * 0.7 * Math.sin(Math.PI * t)) - 80 * far * 0.7 * Math.sin(Math.PI * t), -89, maxPitch(cam.h));
       if (t >= 1) { // set down: if that is inside a wall, the nearest free spot (walking) or the roof (flying)
         cam.flight = null; cam.fall = 0; if (f.then === 'walk') cam.mode = 'walk'; if (f.then === 'drive') { cam.mode = 'drive'; park(); }
-        if (cam.agl < 400) { if (cam.mode === 'walk') { Ph.escape(cam, cam.h - EYE + 0.45, cam.h + 0.2, Ph.walkR); if (!(OW.indoor && OW.indoor.at(cam.lat, cam.lon, cam.h)) && Ph.floor(cam.lat, cam.lon, cam.h - EYE) < (g ?? cam.ground) + 0.6) { const p = openGround(cam.lat, cam.lon); if (p) { cam.lat = p[0]; cam.lon = p[1]; } } } else { const top = Ph.within(cam.lat, cam.lon, cam.h - Ph.flyR, cam.h + Ph.flyR); if (top !== null) cam.h = top + EYE; } }
+        if (cam.agl < 400) { if (cam.mode === 'walk') { Ph.escape(cam, cam.h - EYE + 0.45, cam.h + 0.2, Ph.walkR); if (!(OW.indoor && OW.indoor.at(cam.lat, cam.lon, cam.h)) && Ph.floor(cam.lat, cam.lon, cam.h - EYE) < (g ?? cam.ground) + 0.6) { const p = openGround(cam.lat, cam.lon); if (p) { cam.lat = p[0]; cam.lon = p[1]; } if (f.land) faceOpen(); } } else { const top = Ph.within(cam.lat, cam.lon, cam.h - Ph.flyR, cam.h + Ph.flyR); if (top !== null) cam.h = top + EYE; } }
         if (cam.mode === 'fly' && f.h1 < 60000) cam.hold = f.h1; // see below
         if (f.done) f.done(); if (OW.ui) OW.ui.mode();
       }
