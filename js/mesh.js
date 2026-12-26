@@ -166,7 +166,7 @@
       on.frame(() => {
         const car = OW.controls.car, drive = cam.mode === 'drive' && !cam.flight && car && car.body && car.body.visible, walk = cam.mode === 'walk' && !cam.flight && !cam.inside;
         if (!OW.mesh.live || !(drive || walk)) { part.w = 0; return; }
-        const lat = drive ? car.lat : cam.lat, lon = drive ? car.lon : cam.lon; OW.frame.toWorld(lat, lon, drive ? car.h : cam.floor ?? cam.h - 1.7, tw); part.set(tw[0], tw[1], tw[2], drive ? 4.8 : 2.7); OW.U.uPartH.value = drive ? 4.5 : 7.5;
+        const lat = drive ? car.lat : cam.lat, lon = drive ? car.lon : cam.lon; OW.frame.toWorld(lat, lon, drive ? car.h : cam.floor ?? cam.h - 1.7, tw); part.set(tw[0], tw[1], tw[2], drive ? 7 : 5); OW.U.uPartH.value = drive ? 5 : 9;
         if (!mAt || mKey !== W.stats.buildings || G.distance(mAt[0], mAt[1], lat, lon) > 14) plan(lat, lon);
         OW.frame.toWorld(mAt[0], mAt[1], 0, tw); sbox.set(tw[0], tw[2], 1 / MS);
       });

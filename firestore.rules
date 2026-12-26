@@ -7,7 +7,7 @@ service cloud.firestore {
     // public list of notes, remove words said in public, and read what visitors reported. It can read nobody's
     // private streams and nobody's letters.
     function keeper() {
-      return request.auth != null && request.auth.uid == 'KEEPER_UID';
+      return request.auth != null && request.auth.uid == 'KbhGDa094jXLdFYQrUQIi7piZnD3';
     }
 
     // Streams that people have woven into Open World.
