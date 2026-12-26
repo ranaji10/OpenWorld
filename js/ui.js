@@ -31,7 +31,7 @@
     ['McMurdo Station, Antarctica', 'for the far south', -77.8463, 166.6682, 2500, 500, 150, -14], ['Longyearbyen, Svalbard', 'for the far north', 78.2232, 15.6267, 2500, 500, 220, -12], ['Ilulissat Icefjord, Greenland', 'for icebergs leaving home', 69.2198, -51.0986, 5000, 900, 140, -12],
   ].map(([name, why, la, lo, back, agl, heading, pitch]) => { const r = heading * G.D2R, q = G.offset(la, lo, -Math.sin(r) * back, -Math.cos(r) * back); return { name, why, lat: q[0], lon: q[1], agl, heading, pitch }; });
   OW.places = { HOME, ORBIT, POOL };
-  OW.go = p => { UI.card(null); $('#tip').hidden = true; UI.touched = true; if (innerWidth < 820 && document.body.classList.contains('menu')) UI.sheet(false); /* on a narrow screen the layers step aside, so that you see where you are going */ OW.controls.flyTo({ lat: p.lat, lon: p.lon, agl: p.agl ?? 220, heading: p.heading ?? cam.heading, pitch: p.pitch ?? -16, then: p.walk ? 'walk' : null }); };
+  OW.go = p => { if (!UI.panelId) UI.card(null); /* the panel of a layer stays: you asked where to see it, and its settings come along */ $('#tip').hidden = true; UI.touched = true; if (innerWidth < 820 && document.body.classList.contains('menu')) UI.sheet(false); /* on a narrow screen the layers step aside, so that you see where you are going */ OW.controls.flyTo({ lat: p.lat, lon: p.lon, agl: p.agl ?? 220, heading: p.heading ?? cam.heading, pitch: p.pitch ?? -16, then: p.walk ? 'walk' : null }); };
 
   /* a way to somewhere: an arrow showing which way it lies from where you look, what it is called, and how far it is */
   function sign(p, color, onGo) {
@@ -48,13 +48,18 @@
       const wrap = el('section', 'group'), head = el('button', 'head', `<b>${esc(g.name)}</b><em></em>`), list = el('div', 'list'); wrap.style.setProperty('--c', g.color); wrap.dataset.mark = g.mark; head.type = 'button';
       const open = v => { wrap.classList.toggle('open', v); head.setAttribute('aria-expanded', v); }; head.onclick = () => open(!wrap.classList.contains('open')); open(false); wrap.open = open; // every group starts closed: the list is a table of contents first
       const foot = g.foot ? g.foot() : null; if (foot) list.append(foot); // a group may end with a form of its own, and take new rows while the world runs
-      g.row = d => { const r = el('div', 'row' + (d.own ? ' own' : '')), b = el('button', 'switch', `<i class="blaze"></i><span>${esc(d.name)}</span>${d.tag ? '<em></em>' : d.personal ? '<small>personal use</small>' : ''}`); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); b.title = d.about + (d.personal ? ' Its source is free for personal use, not for a paid product.' : ''); b.onclick = () => { UI.touched = true; L.toggle(d.id); }; r.append(b); list.insertBefore(r, d.own ? foot : list.querySelector('.row.own') || foot); rows.set(d.id, { r, b, wrap, d, head }); }; // a stream says in a word whose it is and who may see it
+      /* A row is a switch and nothing more. While its layer is on it says in one line what it found. What the layer is,
+         where to see it and its settings are one click away, behind the small i, in a panel on the other side of the
+         picture (UI.panel), so the list stays a list however many layers are on. A stream says in a word whose it is. */
+      g.row = d => { const r = el('div', 'row' + (d.own ? ' own' : '')), b = el('button', 'switch', `<i class="blaze"></i><span>${esc(d.name)}</span>${d.tag ? '<em></em>' : d.personal ? '<small>personal use</small>' : ''}`), t = el('button', 'tune', '<i>i</i>'), n = el('p', 'note'); b.type = t.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); b.title = d.about + (d.personal ? ' Its source is free for personal use, not for a paid product.' : ''); t.title = 'What it is, where to see it, and its settings'; t.setAttribute('aria-label', 'About ' + d.name + ', and its settings'); n.hidden = true;
+        b.onclick = () => { UI.touched = true; const was = L.running.has(d.id); L.toggle(d.id); if (!was && tunable(d) && innerWidth >= 820) UI.panel(d.id); /* a layer with settings shows them as it comes on */ }; t.onclick = () => UI.panel(d.id);
+        r.append(b, t, n); list.insertBefore(r, d.own ? foot : list.querySelector('.row.own') || foot); rows.set(d.id, { r, b, wrap, d, head }); };
       for (const d of items) g.row(d);
       wrap.append(head, list); box.append(wrap);
     }
     UI.addLayer = d => { const g = L.groups.find(q => q.id === d.group); if (g && g.row && !rows.has(d.id)) { g.row(d); UI.row(d.id); UI.here(true); } };
     UI.dropLayer = id => { const x = rows.get(id); if (x) { x.r.remove(); rows.delete(id); const n = x.wrap.querySelectorAll('.row.on').length; x.head.querySelector('em').textContent = n ? n + ' on' : ''; x.wrap.classList.toggle('lit', n > 0); tally(); UI.here(true); } };
-    UI.show = id => { const x = rows.get(id); if (!x) return; x.wrap.open(true); UI.sheet(true); x.r.scrollIntoView({ block: 'nearest' }); }; // bring a switch into view: the one somebody has just woven in
+    UI.show = id => { const x = rows.get(id); if (!x) return; x.wrap.open(true); UI.panel(id); }; // what somebody has just woven in: its group stands open in the list, and its panel says what became of it
     $('#find').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.body.classList.toggle('finding', !!q); for (const { r, d, wrap } of rows.values()) { const hit = !q || (d.name + ' ' + d.about + ' ' + d.source[0]).toLowerCase().includes(q); r.hidden = !hit; } for (const w of document.querySelectorAll('.group')) { const any = [...w.querySelectorAll('.row')].some(r => !r.hidden); w.hidden = !any; w.classList.toggle('match', !!q && any); } };
     $('#alloff').onclick = () => { for (const id of [...L.running.keys()]) L.turnOff(id); };
     const more = el('button', 'quiet'); more.id = 'away'; more.type = 'button'; more.hidden = true; more.onclick = () => { document.body.classList.toggle('everywhere'); UI.here(true); }; box.append(more);
@@ -79,23 +84,42 @@
   /* how many layers are on: a number on the button that opens them, and in words at the head of the sheet */
   function tally() { const k = L.running.size, n = L.list.length - away; $('#count').textContent = k || ''; $('#tally').textContent = (k ? `${k} of ${n} on` : `${n} to switch on`) + (away ? ' for this place' : ''); $('#alloff').hidden = !k; }
   function control(d, c) {
-    if (c.type === 'button') { const b = el('button', 'act', esc(c.label)); b.type = 'button'; b.dataset.c = c.id; b.onclick = () => L.set(d.id, c.id, Date.now()); return b; }
+    if (c.type === 'button') { const b = el('button', 'act', esc(c.on ? c.stop : c.label)); b.type = 'button'; b.dataset.c = c.id; b.onclick = () => L.set(d.id, c.id, Date.now()); return b; }
     const w = el('label', 'ctl'); w.dataset.c = c.id;
     if (c.type === 'choice') { w.innerHTML = `<span>${esc(c.label)}</span>`; const s = el('select'); for (const [v, t] of c.options) { const o = el('option'); o.value = v; o.textContent = t; o.selected = String(v) === String(c.value); s.append(o); } s.onchange = () => L.set(d.id, c.id, s.value); w.append(s); return w; }
     const show = v => (c.show ? c.show(+v) : v); w.innerHTML = `<span>${esc(c.label)} <b>${esc(show(c.value))}</b></span>`; const i = el('input'); i.type = 'range'; i.min = c.min; i.max = c.max; i.step = c.step || 1; i.value = c.value; let t; i.oninput = () => { w.querySelector('b').textContent = show(i.value); clearTimeout(t); t = setTimeout(() => L.set(d.id, c.id, +i.value), c.lag ?? 120); }; w.append(i); return w;
   }
+  /* does this layer have anything to set while it runs? Buttons that only take you somewhere do not count, and what
+     belongs to the profile (who may see a stream, taking it out) is not shown in the world at all. */
+  const tunable = d => { const run = L.running.get(d.id); return d.controls.some(c => !c.desk && c.type !== 'button' && (!c.when || c.when(run))); };
+  UI.controls = (box, id) => { const d = L.byId.get(id), run = L.running.get(id); if (d && run) for (const c of d.controls) if (!c.desk && (!c.when || c.when(run))) box.append(control(d, c)); }; /* the settings of a running layer, for a card that wants them (a model of your own) */
+  UI.retune = id => { tuned(); if (UI.panelId === id) UI.panel(id, true); }; /* a layer's settings have changed while it runs */
   UI.row = id => {
-    const x = rows.get(id); if (!x) return; const { r, b, d, wrap, head } = x, on = L.running.has(id); b.setAttribute('aria-checked', on); r.classList.toggle('on', on); const old = r.querySelector('.more'); if (old) old.remove();
+    const x = rows.get(id); if (!x) return; const { r, b, d, wrap, head } = x, on = L.running.has(id), p = r.querySelector('.note'); b.setAttribute('aria-checked', on); r.classList.toggle('on', on);
     const tag = b.querySelector('em'); if (tag) tag.textContent = d.tag();
-    if (on) {
-      const m = el('div', 'more'); /* the group is not opened for you: the list starts closed and stays as you left it. Its head says how many are on */ m.append(el('p', 'note', '')); m.append(el('p', 'about', esc(d.about))); for (const c of d.controls) m.append(control(d, c));
-      if (d.go) { const gs = [].concat(d.go); for (const g of gs) m.append(sign({ why: '', ...g })); }
-      m.append(el('p', 'src', `<a href="${esc(d.source[1])}" target="_blank" rel="noopener">${esc(d.source[0])}</a>, ${esc(d.licence)}${d.personal ? '. <b>Personal use only</b>' : ''}`)); r.append(m); const run = L.running.get(id); if (run) UI.note(id, run.note, run.tone);
-    }
-    const n = [...wrap.querySelectorAll('.row.on')].length; head.querySelector('em').textContent = n ? n + ' on' : ''; wrap.classList.toggle('lit', n > 0); tally(); UI.credits(); UI.here();
+    p.hidden = !on; if (on) { const run = L.running.get(id); UI.note(id, run.note, run.tone); } else { p.textContent = ''; for (const c of d.controls) delete c.on; }
+    const n = [...wrap.querySelectorAll('.row.on')].length; head.querySelector('em').textContent = n ? n + ' on' : ''; wrap.classList.toggle('lit', n > 0); tally(); UI.credits(); UI.here(); tuned(); if (UI.panelId === id) UI.panel(id, true);
   };
-  UI.setControl = (id, k, v) => { const x = rows.get(id), w = x && x.r.querySelector(`[data-c="${k}"]`), c = x && x.d.controls.find(q => q.id === k); if (!w) return; if (c.type === 'button') { w.textContent = v ? c.stop : c.label; return; } const i = w.querySelector('input,select'); i.value = v; const b = w.querySelector('b'); if (b) b.textContent = c.show ? c.show(+v) : v; };
-  UI.note = (id, text, tone) => { const x = rows.get(id), p = x && x.r.querySelector('.note'); if (p) { p.textContent = text; p.dataset.tone = tone || ''; } };
+  UI.setControl = (id, k, v) => { const d = L.byId.get(id), c = d && d.controls.find(q => q.id === k); if (!c) return; if (c.type === 'button') c.on = !!v; const w = UI.panelId === id ? $(`#card [data-c="${k}"]`) : null; if (!w) return; if (c.type === 'button') { w.textContent = v ? c.stop : c.label; return; } const i = w.querySelector('input,select'); i.value = v; const o = w.querySelector('b'); if (o) o.textContent = c.show ? c.show(+v) : v; };
+  UI.note = (id, text, tone) => { const x = rows.get(id), p = x && x.r.querySelector('.note'); if (p) { p.textContent = text; p.title = text; p.dataset.tone = tone || ''; } if (UI.panelId === id) { const q = $('#card .state'); if (q) { q.textContent = text; q.dataset.tone = tone || ''; q.hidden = !text; } } };
+  /* ---- the panel of one layer: what it is, what it says right now, its settings, where to see it, whom to thank ----
+     It stands where a thing in the world explains itself (the card), on the far side of the picture from the list, and
+     it stays while you fly to a place it names. For a stream of your own it leads on to your profile, where its name
+     and who may see it are kept. */
+  UI.panel = (id, again) => {
+    const d = L.byId.get(id); if (!d) return; const g = L.groups.find(q => q.id === d.group) || {}, run = L.running.get(id), btn = (t, fn, cls = 'act') => { const b = el('button', cls, esc(t)); b.type = 'button'; b.onclick = fn; return b; };
+    UI.card({ layer: id, title: d.name, sub: [g.name, d.tag ? d.tag() : '', d.personal ? 'personal use only' : ''].filter(Boolean).join(', '), build: box => {
+      const st = el('p', 'note state'); st.textContent = run ? run.note : ''; st.dataset.tone = run ? run.tone || '' : ''; st.hidden = !st.textContent; box.append(st, el('p', 'about', esc(d.about)));
+      if (run) for (const c of d.controls) if (!c.desk && (!c.when || c.when(run))) box.append(control(d, c));
+      const acts = el('div', 'pair'); acts.append(btn(run ? 'Switch it off' : 'Switch it on', () => { UI.touched = true; L.toggle(id); if (!L.running.has(id) && !rows.has(id)) UI.card(null); })); if (d.own && d.group === 'streams' && OW.profile) acts.append(btn('Change it in your profile', () => OW.profile.open('things', { id }), 'quiet')); box.append(acts);
+      if (d.go) { box.append(el('h3', '', 'Where to see it')); for (const q of [].concat(d.go)) box.append(sign({ why: '', ...q })); }
+      box.append(el('p', 'src', `<a href="${esc(d.source[1])}" target="_blank" rel="noopener">${esc(d.source[0])}</a>, ${esc(d.licence)}${d.personal ? '. <b>Free for personal use, not for a paid product</b>' : ''}`));
+    } }, null);
+    if (!again && innerWidth < 820) UI.sheet(false); /* on a phone the list steps aside for it */ tuned();
+  };
+  /* the layers that are on and have settings are named in the caption, under the weather: a click on one opens its panel
+     without a trip through the list */
+  function tuned() { const box = $('#tuned'); if (!box) return; const l = [...L.running.keys()].map(id => L.byId.get(id)).filter(d => d && tunable(d)), more = l.length - 3; box.replaceChildren(...l.slice(-3).map(d => { const b = el('button', 'quiet', esc(OW.help.short(d.name, 34))); b.type = 'button'; b.title = 'The settings of ' + d.name; b.setAttribute('aria-pressed', UI.panelId === d.id); b.onclick = () => UI.panel(d.id); return b; })); if (more > 0) { const b = el('button', 'quiet', `and ${more} more`); b.type = 'button'; b.onclick = () => UI.sheet(true); box.append(b); } box.hidden = !l.length; }
 
   /* ---- places ---- */
   const KINDS = { administrative: 'municipality', city: 'city', town: 'town', village: 'village', district: 'district', locality: 'place', street: 'street', house: 'address', country: 'country', state: 'region', county: 'region', stop: 'stop', tram_stop: 'tram stop', bus_stop: 'bus stop', station: 'station' }; let hunt = 0;
@@ -149,12 +173,13 @@
     pad.onpointerdown = e => { id = e.pointerId; pad.setPointerCapture(id); OW.controls.stop(); move(e); }; pad.onpointermove = e => { if (e.pointerId === id) move(e); }; pad.onpointerup = pad.onpointercancel = end;
     for (const b of document.querySelectorAll('#lift button')) { const v = +b.dataset.v; b.onpointerdown = e => { b.setPointerCapture(e.pointerId); OW.controls.stop(); OW.controls.touch.up = v; }; b.onpointerup = b.onpointercancel = () => (OW.controls.touch.up = 0); }
     $('#menu').onclick = () => UI.sheet(!document.body.classList.contains('menu')); $('#shut').onclick = () => UI.sheet(false);
-    $('#who').onclick = () => OW.weave.loom('me'); $('#who').hidden = !(OW.me && OW.me.can); if (OW.me) OW.me.watch(UI.who); UI.who(); // who is signed in, and the way to sign in (js/me.js)
+    $('#who').onclick = () => (OW.profile ? OW.profile.open() : OW.weave.loom('me')); $('#who').hidden = !(OW.me && OW.me.can); if (OW.me) OW.me.watch(UI.who); UI.who(); // who is signed in, and the way to sign in (js/me.js)
     { const b = $('#fresh'), n = b.querySelector('span'); let t = 0; b.onclick = () => { const say = m => { n.textContent = m; clearTimeout(t); t = setTimeout(() => (n.textContent = 'Something new'), 3200); }; b.disabled = true; OW.weave.discover(say).finally(() => (b.disabled = false)); OW.view.canvas.focus({ preventScroll: true }); }; } // to something woven in that you have not seen (js/weave.js, js/crowd.js)
     $('#north').onclick = () => { OW.controls.level(); OW.view.canvas.focus({ preventScroll: true }); }; // north up, and the middle of the picture stays where it is
-    new MutationObserver(() => $('#menu').setAttribute('aria-expanded', document.body.classList.contains('menu'))).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // a dropped file opens the sheet too (js/weave.js)
+    new MutationObserver(() => $('#menu').setAttribute('aria-expanded', document.body.classList.contains('menu'))).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('pointerdown', e => { if (document.body.classList.contains('menu') && !e.target.closest('#post, #menu')) document.body.classList.remove('menu'); }, true); /* a click anywhere but in the list of layers closes it; the click still does what it would have done */
   }
-  UI.who = () => { const b = $('#who'), u = OW.me && OW.me.user, n = u && OW.talk ? OW.talk.unread : 0; b.innerHTML = esc(u ? u.name.split(/\s+/)[0] : 'Sign in') + (n ? `<output>${n > 99 ? '99+' : n}</output>` : ''); b.title = u ? (n ? `${n} ${n === 1 ? 'letter waits' : 'letters wait'} for you. ` : '') + 'Your account, your letters and what you wove in' : 'Sign in to weave in streams of your own, and to write to others'; b.classList.toggle('in', !!u); }; // the number: letters that wait (js/talk.js)
+  UI.who = () => { const b = $('#who'), u = OW.me && OW.me.user, n = u && OW.talk ? OW.talk.unread : 0; b.innerHTML = esc(u ? u.name.split(/\s+/)[0] : 'Sign in') + (n ? `<output>${n > 99 ? '99+' : n}</output>` : ''); b.title = u ? (n ? `${n} ${n === 1 ? 'letter waits' : 'letters wait'} for you. ` : '') + 'Your profile: what you wove in, your letters and your account' : 'Sign in to weave in streams of your own, and to write to others'; b.classList.toggle('in', !!u); }; // the number: letters that wait (js/talk.js)
   /* the layers slide in from the left, and out again */
   UI.sheet = open => { document.body.classList.toggle('menu', open); if (!open) OW.view.canvas.focus({ preventScroll: true }); else if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#find').focus({ preventScroll: true }), 80); }; // on a phone the keyboard stays down until it is asked for
   /* day and night at this place across the 24 hours of the time line, from where the sun really stands */
@@ -181,8 +206,8 @@
     OW.controls.flyTo({ lat: q[0], lon: q[1], agl, heading: b, pitch: foot ? OW.sky.clamp(Math.atan2(top - 1.7, s) * G.R2D, -10, 14) : -Math.atan2(agl - Math.max(0, top), s) * G.R2D, then: foot ? 'walk' : null }); return true;
   };
   UI.card = (c, at) => {
-    const b = $('#card'); if (!c) { b.hidden = true; UI.open = null; UI.at = null; return; } UI.open = c; UI.at = at && isFinite(at.lat) && isFinite(at.lon) && !at.moving ? at : null; const p = [];
-    if (c.img) p.push(`<div class="pic"><img alt="" src="${esc(c.img)}"></div>`); p.push(`<h2>${esc(c.title)}</h2>`); if (c.sub) p.push(`<p class="sub">${esc(c.sub)}</p>`); if (c.text) p.push(`<p>${esc(c.text)}</p>`); if (c.rows) p.push(`<dl>${c.rows.filter(r => r && r[1] !== undefined && r[1] !== null && r[1] !== '').map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`);
+    const b = $('#card'), was = UI.panelId; UI.panelId = (c && c.layer) || null; if (was !== UI.panelId) tuned(); if (!c) { b.hidden = true; UI.open = null; UI.at = null; return; } UI.open = c; UI.at = at && isFinite(at.lat) && isFinite(at.lon) && !at.moving ? at : null; const p = [];
+    if (c.img) p.push(`<div class="pic"><img alt="" src="${esc(c.img)}"></div>`); p.push(`<h2>${esc(c.title)}</h2>`); if (c.sub) p.push(`<p class="sub">${esc(c.sub)}</p>`); b.classList.toggle('panel', !!c.layer); if (c.text) p.push(`<p>${esc(c.text)}</p>`); if (c.rows) p.push(`<dl>${c.rows.filter(r => r && r[1] !== undefined && r[1] !== null && r[1] !== '').map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`);
     if (c.play) p.push('<button type="button" class="act" id="listen">Listen</button>'); if (c.link) p.push(`<p><a href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.linkText || 'Open the source page')}</a></p>`); if (c.credit) p.push(`<p class="credit">${esc(c.credit)}</p>`); if (c.more) p.push(`<p class="credit"><a href="${esc(c.more[1])}" target="_blank" rel="noopener">${esc(c.more[0])}</a></p>`);
     if (c.fold) p.push(`<details><summary>${esc(c.fold[0])}</summary><pre>${esc(c.fold[1])}</pre></details>`);
     $('#cardin').innerHTML = p.join(''); const im = b.querySelector('img'); if (im) im.onerror = () => im.parentNode.remove(); if (c.play) $('#listen').onclick = () => c.play(); if (c.build) { try { c.build($('#cardin')); } catch (e) { console.warn(e); } } b.hidden = false; b.scrollTop = 0;
@@ -242,7 +267,7 @@
   };
   const hm = h => { const m = Math.round(h * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
   /* how to move, said once in one line when you come in, and gone as soon as you have moved */
-  let hintT = 0; const hint = how => { const touch = matchMedia('(pointer: coarse)').matches, p = $('#hint'); p.textContent = how === 'walk' ? (touch ? 'One finger looks around. The round stick walks.' : 'Drag to look around. W A S D to walk, Shift to run. F to fly.') : how === 'drive' ? (touch ? 'The stick is pedals and wheel.' : 'W and S are the pedals, A and D steer. G to get out.') : touch ? 'One finger looks around, the stick moves, two fingers zoom out to orbit.' : 'Drag to look around. W A S D to move, E and Q to rise and sink, scroll to zoom.'; p.hidden = false; clearTimeout(hintT); const gone = () => { p.hidden = true; }, t0 = performance.now(); hintT = setTimeout(function w() { if (performance.now() - t0 > 14000 || (OW.controls.used() && performance.now() - t0 > 5000)) gone(); else hintT = setTimeout(w, 500); }, 500); };
+  let hintT = 0; UI.toast = (t, ms = 4600) => { const p = $('#hint'); if (!p || !t) return; p.textContent = t; p.hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { p.hidden = true; }, ms); }; /* one line at the top that goes away by itself: what became of something you just did */ const hint = how => { const touch = matchMedia('(pointer: coarse)').matches, p = $('#hint'); p.textContent = how === 'walk' ? (touch ? 'One finger looks around. The round stick walks.' : 'Drag to look around. W A S D to walk, Shift to run. F to fly.') : how === 'drive' ? (touch ? 'The stick is pedals and wheel.' : 'W and S are the pedals, A and D steer. G to get out.') : touch ? 'One finger looks around, the stick moves, two fingers zoom out to orbit.' : 'Drag to look around. W A S D to move, E and Q to rise and sink, scroll to zoom.'; p.hidden = false; clearTimeout(hintT); const gone = () => { p.hidden = true; }, t0 = performance.now(); hintT = setTimeout(function w() { if (performance.now() - t0 > 14000 || (OW.controls.used() && performance.now() - t0 > 5000)) gone(); else hintT = setTimeout(w, 500); }, 500); };
   UI.ready = () => {
     const b = $('#boot'), box = $('#bootIn'), go = $('#go'), back = $('#bootBack'), skip = $('#bootSkip'); let poll = 0, step = 0, last = null;
     const enter = how => { if (UI.entered) return; UI.entered = true; clearInterval(poll); OW.intro.on = false; b.classList.add('gone'); b.inert = true; wait(false); document.body.classList.add('in'); removeEventListener('keydown', key, true); OW.view.canvas.focus({ preventScroll: true }); due = true; UI.place();

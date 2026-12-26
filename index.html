@@ -21,8 +21,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151311'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23f0c690' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5.5' fill='%23f0c690'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/oldstandard-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/sofiasans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/font.css?v=2026-12-26b">
-<link rel="stylesheet" href="css/style.css?v=2026-12-26b">
+<link rel="stylesheet" href="css/font.css?v=2026-12-26c">
+<link rel="stylesheet" href="css/style.css?v=2026-12-26c">
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="The world. Drag to look around, use W A S D to move, E and Q to rise and sink."></canvas>
@@ -56,6 +56,7 @@
     <h1 id="name">Dejvice</h1>
     <p id="where">Prague, Czechia</p>
     <p id="sky"></p>
+    <p id="tuned" hidden></p>
   </section>
   <div id="bar">
     <div id="mode"><button type="button" class="ring" data-m="walk">Walk</button><button type="button" class="ring" data-m="fly">Fly</button><button type="button" class="ring" data-m="drive" title="A small car that follows the ground anywhere on Earth">Drive</button><output id="speed" hidden></output></div>
@@ -97,7 +98,8 @@
 <p id="perf" hidden></p>
 <dialog id="book"><form method="dialog"><button class="ring">Close</button></form><h2>Sources and licences</h2><p>Every layer comes from an open source. A marked one is free for personal use, but not for a paid product.</p><p id="mend"></p><div id="booklist"></div></dialog>
 <dialog id="guide" class="stage" aria-label="Welcome, and what you can do here"><p class="brand" aria-hidden="true">Open World</p><button id="guideBack" type="button" class="corner back" hidden>Back</button><button id="guideSkip" type="button" class="corner skip">Skip</button><div id="guideIn" class="scene"></div></dialog>
-<dialog id="talk" aria-label="Write to somebody, and your letters"><form method="dialog"><button class="ring">Close</button></form><div id="talkIn"></div></dialog>
+<dialog id="profile" aria-label="Your profile: what you wove in, your letters and your account"><header id="profTop"><button id="profBack" type="button" class="corner back">Back to the world</button><p class="brand" aria-hidden="true">Open World</p></header><nav id="profNav" aria-label="Your profile"></nav><main id="profIn"></main></dialog>
+<dialog id="talk" aria-label="Write to somebody"><form method="dialog"><button class="ring">Close</button></form><div id="talkIn"></div></dialog>
 <dialog id="loom" aria-labelledby="loomT"><form method="dialog"><button class="ring">Close</button></form><h2 id="loomT">Weave something in</h2><div id="loomIn"></div></dialog>
 <div id="boot" class="stage">
   <p class="brand" aria-hidden="true">Open World</p>
@@ -124,40 +126,41 @@
      with the new date, so that returning visitors get the new files together and never a mix of old and new. -->
 
 <!-- engine -->
-<script src="js/near.js?v=2026-12-26b"></script>
-<script src="js/vendor-three.js?v=2026-12-26b"></script>
-<script src="js/vendor-satellite.js?v=2026-12-26b"></script>
-<script src="data/icons.js?v=2026-12-26b"></script>
-<script src="data/stars.js?v=2026-12-26b"></script>
-<script src="js/geo.js?v=2026-12-26b"></script>
-<script src="js/net.js?v=2026-12-26b"></script>
-<script src="js/osm.js?v=2026-12-26b"></script>
-<script src="js/worker.js?v=2026-12-26b"></script>
-<script src="js/gfx.js?v=2026-12-26b"></script>
-<script src="js/sky.js?v=2026-12-26b"></script>
-<script src="js/controls.js?v=2026-12-26b"></script>
-<script src="js/world.js?v=2026-12-26b"></script>
-<script src="js/phys.js?v=2026-12-26b"></script>
-<script src="js/indoor.js?v=2026-12-26b"></script>
-<script src="js/pins.js?v=2026-12-26b"></script>
-<script src="js/crowd.js?v=2026-12-26b"></script>
-<script src="js/layers.js?v=2026-12-26b"></script>
-<script src="js/me.js?v=2026-12-26b"></script>
-<script src="js/model.js?v=2026-12-26b"></script>
-<script src="js/weave.js?v=2026-12-26b"></script>
-<script src="js/talk.js?v=2026-12-26b"></script>
-<script src="js/guide.js?v=2026-12-26b"></script>
+<script src="js/near.js?v=2026-12-26c"></script>
+<script src="js/vendor-three.js?v=2026-12-26c"></script>
+<script src="js/vendor-satellite.js?v=2026-12-26c"></script>
+<script src="data/icons.js?v=2026-12-26c"></script>
+<script src="data/stars.js?v=2026-12-26c"></script>
+<script src="js/geo.js?v=2026-12-26c"></script>
+<script src="js/net.js?v=2026-12-26c"></script>
+<script src="js/osm.js?v=2026-12-26c"></script>
+<script src="js/worker.js?v=2026-12-26c"></script>
+<script src="js/gfx.js?v=2026-12-26c"></script>
+<script src="js/sky.js?v=2026-12-26c"></script>
+<script src="js/controls.js?v=2026-12-26c"></script>
+<script src="js/world.js?v=2026-12-26c"></script>
+<script src="js/phys.js?v=2026-12-26c"></script>
+<script src="js/indoor.js?v=2026-12-26c"></script>
+<script src="js/pins.js?v=2026-12-26c"></script>
+<script src="js/crowd.js?v=2026-12-26c"></script>
+<script src="js/layers.js?v=2026-12-26c"></script>
+<script src="js/me.js?v=2026-12-26c"></script>
+<script src="js/model.js?v=2026-12-26c"></script>
+<script src="js/weave.js?v=2026-12-26c"></script>
+<script src="js/talk.js?v=2026-12-26c"></script>
+<script src="js/guide.js?v=2026-12-26c"></script>
+<script src="js/profile.js?v=2026-12-26c"></script>
 <!-- layers: each block in these files is one switch -->
-<script src="layers/streams.js?v=2026-12-26b"></script>
-<script src="layers/moving.js?v=2026-12-26b"></script>
-<script src="layers/stories.js?v=2026-12-26b"></script>
-<script src="layers/sky.js?v=2026-12-26b"></script>
-<script src="layers/nature.js?v=2026-12-26b"></script>
-<script src="layers/time.js?v=2026-12-26b"></script>
-<script src="layers/city.js?v=2026-12-26b"></script>
-<script src="layers/ground.js?v=2026-12-26b"></script>
-<script src="js/mesh.js?v=2026-12-26b"></script>
-<script src="js/ui.js?v=2026-12-26b"></script>
-<script src="js/main.js?v=2026-12-26b"></script>
+<script src="layers/streams.js?v=2026-12-26c"></script>
+<script src="layers/moving.js?v=2026-12-26c"></script>
+<script src="layers/stories.js?v=2026-12-26c"></script>
+<script src="layers/sky.js?v=2026-12-26c"></script>
+<script src="layers/nature.js?v=2026-12-26c"></script>
+<script src="layers/time.js?v=2026-12-26c"></script>
+<script src="layers/city.js?v=2026-12-26c"></script>
+<script src="layers/ground.js?v=2026-12-26c"></script>
+<script src="js/mesh.js?v=2026-12-26c"></script>
+<script src="js/ui.js?v=2026-12-26c"></script>
+<script src="js/main.js?v=2026-12-26c"></script>
 </body>
 </html>
