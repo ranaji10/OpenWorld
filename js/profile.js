@@ -30,7 +30,8 @@
   const go = p => { P.close(); OW.go(p); };
 
   /* ---------------------------------------------------------------- what you wove in */
-  const kindOf = c => (c.s.kind === 'pics' ? 'Pictures from this device' : c.s.kind === 'model' && !c.way ? 'A 3D model from this device' : c.way.pick ? 'A file from this device' : c.way.name);
+  const KIND = { marks: 'Notes left in the world', show: 'An exhibition of pictures', model: 'A 3D model', file: 'A file from this device', feed: 'A feed or a table on the web' };
+  const kindOf = c => (c.s.kind === 'pics' ? 'Pictures from this device' : c.s.kind === 'model' && !c.way ? 'A 3D model from this device' : KIND[c.way.id] || c.way.name);
   const count = c => { const s = c.s, n = c.way && c.way.write ? (s.items || []).length : c.way && c.way.gather ? (s.items || []).length : s.kind === 'pics' ? (s.pics || []).filter(p => !p.x).length : -1, word = c.way && c.way.write ? 'note' : 'picture'; return n < 0 ? '' : `${n} ${word}${n === 1 ? '' : 's'}`; };
   const facts = c => [kindOf(c), count(c), c.way && c.way.travels && !c.way.model ? c.way.title(c.s.ref) : '', (c.s.home || {}).name && !(c.way && c.way.placed && !c.way.model) ? 'at ' + c.s.home.name : '', c.s.at ? 'since ' + H.date(c.s.at) : ''].filter(Boolean).join(' · ');
   const seen = c => (c.shelf ? (c.s.public ? 'Public' : 'Private') : 'This browser');
@@ -54,18 +55,18 @@
       if (c.shelf) { const f = el('fieldset'); f.innerHTML = `<legend>Who may see it?</legend><label><input type="radio" name="vis${esc(c.id)}" value="me"><span><b>Private</b>Only you, on any device you sign in on.</span></label><label><input type="radio" name="vis${esc(c.id)}" value="all"><span><b>Public</b>Every visitor finds it in the world, with your name beside it. Others can write to you about it.</span></label>`;
         const by = text(s.by || W().byName(), 39), byL = field('Your name beside it', by); byL.className = 'as'; f.append(byL); f.querySelector(`input[value=${s.public ? 'all' : 'me'}]`).checked = true;
         for (const r of f.querySelectorAll('input[type=radio]')) r.onchange = () => save({ public: r.value === 'all', by: by.value.trim() || W().byName() });
-        by.onchange = () => { if (by.value.trim()) save({ by: by.value.trim() }); else by.value = c.s.by || W().byName(); }; left.append(f); }
-      else left.append(el('p', 'fine', 'It is kept in this browser only and sent nowhere, so nobody else sees it. To show it to others, put it on the web and weave in its address.'));
+        by.onchange = () => { if (by.value.trim()) save({ by: by.value.trim() }); else by.value = c.s.by || W().byName(); }; right.append(f); }
+      else right.append(el('p', 'fine', 'It is kept in this browser only and sent nowhere, so nobody else sees it. To show it to others, put it on the web and weave in its address.'));
       /* how it is shown */
-      if (!model && !(w && (w.write || w.gather))) { const sel = el('select'), now = c.shelf ? h.form : s.form; for (const [v, t] of W().FORMS) { const op = el('option'); op.value = v; op.textContent = t; op.selected = v === (now || (s.kind === 'pics' ? 'boards' : 'auto')); sel.append(op); } sel.onchange = () => { L.set(c.id, 'form', sel.value); c.s = W().own().find(x => x.id === c.id).s; say('Saved'); }; right.append(field('Shown as', sel)); }
+      if (!model && !(w && (w.write || w.gather))) { const sel = el('select'), now = c.shelf ? h.form : s.form; for (const [v, t] of W().FORMS) { const op = el('option'); op.value = v; op.textContent = t; op.selected = v === (now || (s.kind === 'pics' ? 'boards' : 'auto')); sel.append(op); } sel.onchange = () => { L.set(c.id, 'form', sel.value); c.s = W().own().find(x => x.id === c.id).s; say('Saved'); }; left.append(field('Shown as', sel)); }
       /* a model: numbers here, sliders where it stands */
       if (model) { const num = (label, key, v, min, max, step, unit) => { const i = el('input'); i.type = 'number'; i.min = min; i.max = max; i.step = step; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, +i.value || 0)); i.value = x; save({ home: { [key]: x } }); }; return field(label + (unit ? ', ' + unit : ''), i); };
         const life = el('select'); for (const [v, t] of OW.model.LIVES) { const op = el('option'); op.value = v; op.textContent = t; op.selected = v === (h.life || 'still'); life.append(op); } life.onchange = () => save({ home: { life: life.value } });
-        const row = el('div', 'nums'); row.append(num('Size', 'size', h.size || 1, 0.01, 100, 0.01, 'times'), num('Facing', 'turn', h.turn || 0, 0, 359, 1, 'degrees'), num('Above the ground', 'lift', h.lift || 0, -5, 400, 0.5, 'metres')); right.append(row, field('It', life)); }
+        const row = el('div', 'nums'); row.append(num('Size', 'size', h.size || 1, 0.01, 100, 0.01, 'times'), num('Facing', 'turn', h.turn || 0, 0, 359, 1, 'degrees'), num('Above the ground', 'lift', h.lift || 0, -5, 400, 0.5, 'metres')); left.append(row, field('It', life)); }
       /* where it stands */
       if (isFinite(h.lat) && isFinite(h.lon) && !(w && w.write) && !(w && w.placed && !w.model)) { const p = el('div', 'stands'), where = el('p', 'fine'); const tell = () => { const q = c.s.home || {}; where.textContent = `${model ? 'It stands' : 'Its home is'} ${q.name ? 'in ' + q.name + ', ' : ''}at ${latlon(+q.lat, +q.lon)}.` + (model ? '' : ' What has no place of its own stands or hatches there.'); }; tell();
         const acts = el('div', 'pair'); acts.append(btn('Take me there', () => { if (!L.running.has(c.id)) L.turnOn(c.id); go({ lat: +c.s.home.lat, lon: +c.s.home.lon, agl: model ? 30 : 60, pitch: -22 }); if (model && OW.ui) setTimeout(() => OW.ui.panel(c.id), 400); }), btn('Move it to where I am in the world', () => { const q = spot(); save({ home: { ...q, name: OW.here.city || OW.here.country || '' } }, tell); }, 'quiet'));
-        p.append(el('h4', '', 'Where it stands'), where, acts); right.append(p); }
+        p.append(el('h4', '', 'Where it stands'), where, acts); left.append(p); }
       /* its notes, each by itself */
       if (w && w.write) { const box = el('div', 'items'); edit.append(el('h4', '', 'The notes in it'), box); const items = () => (c.s.items || []).slice();
         const draw = () => { box.replaceChildren(); const l = items(); if (!l.length) box.append(el('p', 'fine', 'No note is left in it. Leave one from the world: Weave something in, A note, left right here.'));

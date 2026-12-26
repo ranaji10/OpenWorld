@@ -344,7 +344,7 @@ body.in #top, body.in #dock, body.in #rail, body.in #tips, body.in #stick, body.
 .thing .fold { width: 8px; height: 8px; margin: 0 6px 4px 2px; border: solid rgba(244, 239, 230, .7); border-width: 0 1px 1px 0; transform: rotate(45deg); transition: transform .35s var(--ease); } .thing.open .fold { transform: translateY(4px) rotate(225deg); }
 .thing .edit { display: none; padding: 6px 0 30px 35px; } .thing.open .edit { display: block; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 48px; align-items: start; }
-.nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; } .stands h4 { margin-top: 10px !important; }
+.nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; } .stands h4 { margin-top: 14px !important; }
 .item { padding: 16px 0 12px; border-top: 1px solid var(--line); max-width: 760px; } .item .does, .edit .does { display: flex; flex-wrap: wrap; gap: 0 20px; } .item .fine { margin: -4px 0 4px !important; }
 .pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 20px; } .pics figure { margin: 0; } .pics img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #26231f; margin-bottom: 8px; } .pics .quiet { padding: 6px 0 0; }
 .edit .more { margin-top: 22px; max-width: 760px; } .edit .foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--line); }

@@ -164,10 +164,16 @@
       const plan = (lat, lon) => { mAt = [lat, lon]; mKey = W.stats.buildings; const k = MN / MS; mx.fillStyle = '#000'; mx.fillRect(0, 0, MN, MN); mx.fillStyle = mx.strokeStyle = '#fff'; mx.lineWidth = 2.2 * k; mx.lineJoin = 'round';
         OW.phys.near(lat, lon, MS * 0.72, -1e9, (c, b, x, z) => { if (!W.standing(c, b)) return; const o = c.o, ring = (a, i0, i1) => { for (let i = i0; i < i1; i++) { const px = (a[i * 2] - x) * k + MN / 2, py = (a[i * 2 + 1] - z) * k + MN / 2; if (i === i0) mx.moveTo(px, py); else mx.lineTo(px, py); } mx.closePath(); }; mx.beginPath(); ring(o.ring, o.start[b], o.start[b + 1]); if (o.hown) for (let h = o.hown[b]; h < o.hown[b + 1]; h++) ring(o.hole, o.hstart[h], o.hstart[h + 1]); mx.fill('evenodd'); mx.stroke(); });
         mt.needsUpdate = true; };
-      on.frame(() => {
+      let crownT = 9, wideTo = 0, tallTo = 0;
+      on.frame(dt => {
         const car = OW.controls.car, drive = cam.mode === 'drive' && !cam.flight && car && car.body && car.body.visible, walk = cam.mode === 'walk' && !cam.flight && !cam.inside, low = cam.mode === 'fly' && !cam.flight && !cam.inside && cam.agl < 40 && (cam.speed || 0) < 25; /* low: hovering among the trees. The space then opens round your head, so that a crown you drift into does not swallow the picture */
-        if (!OW.mesh.live || !(drive || walk || low)) { part.w = 0; return; }
-        const lat = drive ? car.lat : cam.lat, lon = drive ? car.lon : cam.lon; OW.frame.toWorld(lat, lon, drive ? car.h : low ? Math.max(cam.h - 3.2, cam.ground ?? -1e9) : cam.floor ?? cam.h - 1.7, tw); /* never below the ground: the photographed ground itself stays */ part.set(tw[0], tw[1], tw[2], drive ? 7 : low ? 4.5 : 5); OW.U.uPartH.value = drive ? 5 : low ? 6.4 : 9;
+        if (!OW.mesh.live || !(drive || walk || low)) { part.w = 0; crownT = 9; return; }
+        const lat = drive ? car.lat : cam.lat, lon = drive ? car.lon : cam.lon, base = drive ? car.h : low ? Math.max(cam.h - 3.2, cam.ground ?? -1e9) : cam.floor ?? cam.h - 1.7; OW.frame.toWorld(lat, lon, base, tw); /* never below the ground: the photographed ground itself stays */
+        /* Under the crown of a big tree the usual space is too small: the leaves close in again a few steps on. A few times a
+           second it is asked how high the photographed surface stands over you; where that is well above your head and no
+           house, the space widens and reaches up through the crown. It grows and shrinks over a moment, never at a jump. */
+        if ((crownT += dt) > 0.15) { crownT = 0; wideTo = drive ? 7 : low ? 4.5 : 5; tallTo = drive ? 5 : low ? 6.4 : 9; const top = drive ? null : OW.mesh.top(lat, lon); if (top !== null && top > cam.h + 0.6 && top - base < 45 && !W.buildingAt(lat, lon)) { wideTo = Math.min(11, Math.max(wideTo, (top - base) * 0.55)); tallTo = Math.max(tallTo, top - base + 1.5); } }
+        const k = part.w > 0 ? Math.min(1, dt * 5) : 1; part.set(tw[0], tw[1], tw[2], part.w + (wideTo - part.w) * k); OW.U.uPartH.value += (tallTo - OW.U.uPartH.value) * k;
         if (!mAt || mKey !== W.stats.buildings || G.distance(mAt[0], mAt[1], lat, lon) > 14) plan(lat, lon);
         OW.frame.toWorld(mAt[0], mAt[1], 0, tw); sbox.set(tw[0], tw[2], 1 / MS);
       });

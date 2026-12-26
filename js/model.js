@@ -8,8 +8,9 @@
    rest when the sun is down. Its size, the way it faces, its height above the ground and that life are set where the
    stream is switched on and off, and are kept with it.
 
-   Read: meshes with their places in the scene, colours, one picture per material, colours per corner.
-   Not read yet: moving skeletons, and files packed with Draco or Meshopt (Blender writes plain ones unless asked). */
+   Read: meshes with their places in the scene, colours, one picture per material (holes in it stay holes), colours per
+   corner. Not read yet: moving skeletons, and files packed with Draco or Meshopt. Whatever this page cannot read, the
+   workshop in the folder workshop/ turns into a file it can, with Blender: other formats, heavy or packed models. */
 (function () {
   'use strict';
   const OW = window.OW, T = THREE, G = OW.geo, H = OW.help, L = OW.layers, cam = OW.cam;
@@ -30,28 +31,38 @@
     if (floats && !(out instanceof Float32Array)) { const f = new Float32Array(out.length), s = a.normalized ? 1 / SCALE[a.componentType] : 1; for (let k = 0; k < f.length; k++) f[k] = out[k] * s; out = f; }
     return { a: out, w };
   }
+  /* Reading the shapes. A model often comes in hundreds of parts, and each part drawn by itself would cost the graphics
+     card a call of its own. So the parts are gathered as they are read: every material with a picture keeps one mesh, and
+     all the plain ones share: their colour is written into the corners, and a model of three hundred plain colours is
+     drawn in one go. A part that was mirrored into place is turned the right way out. */
   async function build(buf) {
-    const g = open(buf), j = g.json, group = new T.Group(), texs = new Map(), mats = new Map(), M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(); let tris = 0, parts = 0;
+    const g = open(buf), j = g.json, group = new T.Group(), texs = new Map(), mats = new Map(), bins = new Map(), M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(); let tris = 0, parts = 0;
     const picture = async i => { if (texs.has(i)) return texs.get(i); let t = null; try { const src = j.images[(j.textures[i] || {}).source], v = src && src.bufferView !== undefined ? j.bufferViews[src.bufferView] : null, blob = v ? new Blob([g.bin.slice(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength)], { type: src.mimeType || 'image/png' }) : src && /^data:image\//.test(src.uri || '') ? await (await fetch(src.uri)).blob() : null;
       if (blob) { let bm = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (Math.max(bm.width, bm.height) > 2048) { const k = 2048 / Math.max(bm.width, bm.height), s2 = await createImageBitmap(bm, { resizeWidth: Math.round(bm.width * k), resizeHeight: Math.round(bm.height * k), resizeQuality: 'medium' }); bm.close(); bm = s2; } t = new T.Texture(bm); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; } } catch (e) { t = null; } texs.set(i, t); return t; };
-    const material = async (i, vcol, uv) => { const k = i + (vcol ? 'c' : '') + (uv ? 'u' : ''); if (mats.has(k)) return mats.get(k); const m = (j.materials || [])[i] || {}, p = m.pbrMetallicRoughness || {}, f = p.baseColorFactor || [1, 1, 1, 1], e = m.emissiveFactor || [0, 0, 0], map = uv && p.baseColorTexture ? await picture(p.baseColorTexture.index) : null;
-      const mat = OW.gfx.solid({ shine: 0.25 + 0.5 * (1 - (p.roughnessFactor ?? 1)), self: Math.max(e[0], e[1], e[2]) * 2, double: !!m.doubleSided, map, vcol }); mat.uniforms.uColor.value.setRGB(f[0], f[1], f[2]); mats.set(k, mat); return mat; };
-    const walk = async (ni, parent) => {
-      const n = j.nodes[ni], m = new T.Matrix4(); if (n.matrix) m.fromArray(n.matrix); else m.compose(P.fromArray(n.translation || [0, 0, 0]), Q.fromArray(n.rotation || [0, 0, 0, 1]), S.fromArray(n.scale || [1, 1, 1])); m.premultiply(parent);
-      if (n.mesh !== undefined) for (const pr of j.meshes[n.mesh].primitives) { if ((pr.mode ?? 4) !== 4 || pr.attributes.POSITION === undefined || parts > 600) continue; const A = pr.attributes, geo = new T.BufferGeometry(), pos = numbers(g, A.POSITION, true);
-        geo.setAttribute('position', new T.BufferAttribute(pos.a, 3)); if (A.NORMAL !== undefined) geo.setAttribute('normal', new T.BufferAttribute(numbers(g, A.NORMAL, true).a, 3)); if (A.TEXCOORD_0 !== undefined) geo.setAttribute('uv', new T.BufferAttribute(numbers(g, A.TEXCOORD_0, true).a, 2));
-        if (A.COLOR_0 !== undefined) { const c = numbers(g, A.COLOR_0, true), a3 = c.w === 3 ? c.a : Float32Array.from({ length: (c.a.length / 4) * 3 }, (_, k) => c.a[Math.floor(k / 3) * 4 + (k % 3)]); geo.setAttribute('color', new T.BufferAttribute(a3, 3)); }
-        if (pr.indices !== undefined) { const ix = numbers(g, pr.indices).a; geo.setIndex(new T.BufferAttribute(ix instanceof Uint8Array ? Uint16Array.from(ix) : ix, 1)); } if (A.NORMAL === undefined) geo.computeVertexNormals();
-        geo.applyMatrix4(m); tris += (geo.index ? geo.index.count : pos.a.length / 3) / 3; parts++; if (tris > 1500000) say('That model has more than a million and a half triangles. Thin it out first (in Blender: the Decimate modifier)');
-        group.add(new T.Mesh(geo, await material(pr.material ?? -1, A.COLOR_0 !== undefined, A.TEXCOORD_0 !== undefined))); }
-      for (const c of n.children || []) await walk(c, m);
+    /* which mesh a part goes into: one for each material with a picture; the plain ones together, apart only by what a colour cannot say (two-sided, glossy, glowing) */
+    const binOf = (i, uv) => { const m = (j.materials || [])[i] || {}, p = m.pbrMetallicRoughness || {}, tex = uv && p.baseColorTexture ? p.baseColorTexture.index : -1, e = m.emissiveTexture ? [0, 0, 0] : m.emissiveFactor || [0, 0, 0] /* a picture of what glows is not read, so nothing glows by it */, shine = Math.round((0.25 + 0.5 * (1 - (p.roughnessFactor ?? 1))) * 4) / 4, self = Math.round(Math.max(e[0], e[1], e[2]) * 4) / 2, f = p.baseColorFactor || [1, 1, 1, 1];
+      const key = (tex >= 0 ? 't' + i : 'p') + '|' + (m.doubleSided ? 2 : 1) + '|' + shine + '|' + self; let b = bins.get(key); if (!b) bins.set(key, (b = { tex, f, shine, self, double: !!m.doubleSided, pos: [], nor: [], uv: [], col: [], ix: [], n: 0 })); return b; };
+    const walk = (ni, parent) => {
+      const n = j.nodes[ni], m = new T.Matrix4(); if (n.matrix) m.fromArray(n.matrix); else m.compose(P.fromArray(n.translation || [0, 0, 0]), Q.fromArray(n.rotation || [0, 0, 0, 1]), S.fromArray(n.scale || [1, 1, 1])); m.premultiply(parent); const flip = m.determinant() < 0;
+      if (n.mesh !== undefined) for (const pr of j.meshes[n.mesh].primitives) { if ((pr.mode ?? 4) !== 4 || pr.attributes.POSITION === undefined || parts > 60000) continue; const A = pr.attributes, geo = new T.BufferGeometry(), pos = numbers(g, A.POSITION, true), count = pos.a.length / 3;
+        geo.setAttribute('position', new T.BufferAttribute(pos.a, 3)); if (A.NORMAL !== undefined) geo.setAttribute('normal', new T.BufferAttribute(numbers(g, A.NORMAL, true).a, 3));
+        let ix = pr.indices !== undefined ? numbers(g, pr.indices).a : null; if (ix) geo.setIndex(new T.BufferAttribute(ix instanceof Uint8Array ? Uint16Array.from(ix) : ix, 1)); if (A.NORMAL === undefined) geo.computeVertexNormals(); geo.applyMatrix4(m);
+        const b = binOf(pr.material ?? -1, A.TEXCOORD_0 !== undefined), plain = b.tex < 0, col = new Float32Array(count * 3), k = plain ? b.f : [1, 1, 1];
+        if (A.COLOR_0 !== undefined) { const c = numbers(g, A.COLOR_0, true), w = c.w; for (let v = 0; v < count; v++) { col[v * 3] = c.a[v * w] * k[0]; col[v * 3 + 1] = c.a[v * w + 1] * k[1]; col[v * 3 + 2] = c.a[v * w + 2] * k[2]; } } else for (let v = 0; v < count; v++) { col[v * 3] = k[0]; col[v * 3 + 1] = k[1]; col[v * 3 + 2] = k[2]; }
+        const out = new Uint32Array(ix ? ix.length : count), at = b.n; if (ix) for (let q = 0; q < ix.length; q++) out[q] = ix[q] + at; else for (let q = 0; q < count; q++) out[q] = q + at; if (flip) for (let q = 0; q + 2 < out.length; q += 3) { const t = out[q + 1]; out[q + 1] = out[q + 2]; out[q + 2] = t; }
+        b.pos.push(geo.attributes.position.array); b.nor.push(geo.attributes.normal.array); b.col.push(col); if (!plain) b.uv.push(numbers(g, A.TEXCOORD_0, true).a); b.ix.push(out); b.n += count; geo.dispose();
+        tris += out.length / 3; parts++; if (tris > 1500000) say('That model has more than a million and a half triangles. Thin it out first: the workshop that comes with Open World does it with Blender, or in Blender itself the Decimate modifier'); }
+      for (const c of n.children || []) walk(c, m);
     };
-    for (const r of (j.scenes && j.scenes[j.scene || 0] ? j.scenes[j.scene || 0].nodes : j.nodes.map((_, i) => i)) || []) await walk(r, M.identity());
+    for (const r of (j.scenes && j.scenes[j.scene || 0] ? j.scenes[j.scene || 0].nodes : j.nodes.map((_, i) => i)) || []) walk(r, M.identity());
+    const cat = (l, A = Float32Array) => { let n = 0; for (const a of l) n += a.length; const o = new A(n); n = 0; for (const a of l) { o.set(a, n); n += a.length; } return o; };
+    for (const [key, b] of bins) { if (!b.n) continue; const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(cat(b.pos), 3)); geo.setAttribute('normal', new T.BufferAttribute(cat(b.nor), 3)); geo.setAttribute('color', new T.BufferAttribute(cat(b.col), 3)); if (b.tex >= 0) geo.setAttribute('uv', new T.BufferAttribute(cat(b.uv), 2)); const ix = cat(b.ix, Uint32Array); geo.setIndex(new T.BufferAttribute(b.n < 65536 ? Uint16Array.from(ix) : ix, 1));
+      const map = b.tex >= 0 ? await picture(b.tex) : null, mat = OW.gfx.solid({ shine: b.shine, self: b.self, double: b.double, map, vcol: true }); if (b.tex >= 0) mat.uniforms.uColor.value.setRGB(b.f[0], b.f[1], b.f[2]); mats.set(key, mat); group.add(new T.Mesh(geo, mat)); }
     if (!group.children.length) say('There is no shape in that file that this page can draw');
     /* stand it on its base, centred, and say how large it is */
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (const m of group.children) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; x0 = Math.min(x0, b.min.x); y0 = Math.min(y0, b.min.y); z0 = Math.min(z0, b.min.z); x1 = Math.max(x1, b.max.x); y1 = Math.max(y1, b.max.y); z1 = Math.max(z1, b.max.z); }
     for (const m of group.children) { m.geometry.translate(-(x0 + x1) / 2, -y0, -(z0 + z1) / 2); m.geometry.computeBoundingSphere(); m.frustumCulled = false; }
-    const span = Math.max(x1 - x0, y1 - y0, z1 - z0, 1e-6); return { group, tris: Math.round(tris), span, tall: y1 - y0, fit: span > 300 || span < 0.05 ? 4 / span : 1, texs, mats };
+    const span = Math.max(x1 - x0, y1 - y0, z1 - z0, 1e-6); return { group, tris: Math.round(tris), parts, span, tall: y1 - y0, fit: span > 300 || span < 0.05 ? 4 / span : 1, texs, mats };
   }
   const check = buf => { open(buf); return true; };
 
