@@ -41,6 +41,7 @@
     uLit: { value: 0 }, uCity: { value: 0 }, uRoad: { value: 1 }, uGlow: { value: 0 }, uContour: { value: 0 }, uYear: { value: 99999 }, uAge: { value: 0 }, uGhost: { value: 0 }, uWind: { value: new T.Vector2(1, 0) }, uStand: { value: 1 },
     uView: { value: new T.Vector2(1, 1) },
     uAirK: { value: v3() }, uAmbN: { value: v3() }, uSolN: { value: v3() }, uNitN: { value: 0 }, uSunAz: { value: new T.Vector2(1, 0) }, uHor: { value: hor },
+    uSat: { value: null }, uSatBox: { value: v3(0, 0, 0) }, // the land as a satellite saw it, a few kilometres round you: the roofs take their colour from it where no plane's photo is open (layers/ground.js)
     uSolid: { value: null }, uSolidBox: { value: v3(1e9, 1e9, 1) }, uPart: { value: new T.Vector4(0, 0, 0, 0) }, uPartH: { value: 6 }, // where houses stand around you, and the spot round which a photographed city opens (js/mesh.js)
     uTop: { value: 0 }, uRoofs: { value: 0 }, uTopA: { value: null }, uTopB: { value: null }, uTopC: { value: null }, uBoxA: { value: v3(1e9, 1e9, 1) }, uBoxB: { value: v3(1e9, 1e9, 1) }, uBoxC: { value: v3(1e9, 1e9, 1) }, // the ground seen from straight above, for the roofs (see the end of this file)
   });
@@ -231,7 +232,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
   const cityFS = NEARF + /* glsl */ `
-uniform float uLit, uAge, uGhost, uGlow, uRoofs; uniform sampler2D uTopA, uTopB, uTopC; uniform vec3 uBoxA, uBoxB, uBoxC; varying vec3 vP, vN, vC, vUp; varying vec2 vUv; varying float vLow; flat varying float vKind, vSeed, vYear;
+uniform float uLit, uAge, uGhost, uGlow, uRoofs; uniform sampler2D uTopA, uTopB, uTopC, uSat; uniform vec3 uBoxA, uBoxB, uBoxC, uSatBox; varying vec3 vP, vN, vC, vUp; varying vec2 vUv; varying float vLow; flat varying float vKind, vSeed, vYear;
 /* The photo on the ground shows the roofs as well. Three copies of the ground seen from straight above are kept, each four
    times wider than the last: a roof takes its picture from the sharpest one that reaches it, with a soft join between them. */
 vec4 above(sampler2D t, vec3 box, vec2 p, vec2 dx, vec2 dy, out float w) {
@@ -276,6 +277,7 @@ void main() {
     float s = texture(uNoise, vP.xz * .11).b; alb *= .86 + .28 * s;
     if (vKind > 7.5 && vKind < 8.5) { float f = vP.y * 3., w = fwidth(f); alb *= mix(1., .86 + .14 * smoothstep(0., .3, fract(f)), 1. - smoothstep(.25, .9, w)); } // rows of tiles on a sloping roof, while near enough to tell them apart
     if (uRoofs > 0. && vKind > 7.5 && uAge < .5) { vec4 t = fromAbove(vP.xz); photo = t.a * uRoofs; alb = mix(alb, t.rgb * (1. - .6 * uGlow), photo); } // the real roof, as the plane saw it
+    if (uSatBox.z > 0. && photo < .5 && vKind > 7.5 && uAge < .5) { vec2 q = (vP.xz - uSatBox.xy) * uSatBox.z; float k = 1. - smoothstep(.43, .5, max(abs(q.x), abs(q.y))); if (k > 0.) { vec3 s = texture(uSat, q + .5).rgb * 1.22; k *= .88; alb = mix(alb, s * (1. - .6 * uGlow), k); photo = max(photo, k * .8); } } // no plane's photo here: the hue a satellite saw at this roof, ten metres to a dot
     alb = mix(alb, vec3(.80, .84, .90), uSnow * smoothstep(.45, .8, dot(n, up)) * .95);
   }
   float sh = shade(vP, n); vec3 L = litBy(n, up, sh);
@@ -288,7 +290,7 @@ void main() {
   float a = 1.; if (uGhost > 0.) { a = 1. - uGhost * .72; if (hash1(gl_FragCoord.xy) > a) discard; }
   gl_FragColor = vec4(tone(veil(c)), 1.);
 }`;
-  const city = () => material({ vs: cityVS, fs: cityFS, also: ['uLit', 'uYear', 'uStand', 'uAge', 'uGhost', 'uGlow', 'uRoofs', 'uTopA', 'uTopB', 'uTopC', 'uBoxA', 'uBoxB', 'uBoxC', ...NEARU] });
+  const city = () => material({ vs: cityVS, fs: cityFS, also: ['uLit', 'uYear', 'uStand', 'uAge', 'uGhost', 'uGlow', 'uRoofs', 'uTopA', 'uTopB', 'uTopC', 'uBoxA', 'uBoxB', 'uBoxC', 'uSat', 'uSatBox', ...NEARU] });
   const cityDepth = () => new T.ShaderMaterial({ uniforms: { uYear: U.uYear, uStand: U.uStand }, vertexShader: RISE + 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(raised(),1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.);}' });
 
   /* ---------------------------------------------------------------- trees */

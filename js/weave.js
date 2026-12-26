@@ -550,6 +550,6 @@ void main() { vec4 t = texture(uTex, vQ); if (t.a < .5) discard; vec3 c = pow(t.
   }
 
   for (const s of local()) { try { mine(s); } catch (e) { /* a stream that no longer reads is left out */ } }
-  Object.assign(OW.weave, { WAYS, WAY, listed, loom, stock, notes: notes0, discover, news, wish, byName, enter: fn => loom('in', null, fn), doc: id => docs.get('w' + id), put, docs, gone: id => { const k = 'w' + id; if (L.byId.has(k)) drop(k); docs.delete(k); if (ambient.delete(id)) renote(); } }); // gone: the keeper took a thing off the public shelf (js/talk.js)
+  Object.assign(OW.weave, { WAYS, WAY, listed, loom, stock, notes: notes0, discover, news, wish, byName, pictures, takePics, exif, take, enter: fn => loom('in', null, fn), doc: id => docs.get('w' + id), put, docs, gone: id => { const k = 'w' + id; if (L.byId.has(k)) drop(k); docs.delete(k); if (ambient.delete(id)) renote(); } }); // gone: the keeper took a thing off the public shelf (js/talk.js)
   stock();
 })();

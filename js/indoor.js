@@ -34,7 +34,7 @@
     for (const e of els) {
       const t = e.tags || {};
       if (!t.indoor && !t.door && !t.entrance) { // what a house is called: best from its own outline, else from the library, station or museum in it
-        const q = e.bounds, lat = q ? (q.minlat + q.maxlat) / 2 : e.lat, lon = q ? (q.minlon + q.maxlon) / 2 : e.lon; if (t.name && lat !== undefined) cell.names.push({ lat, lon, name: t.name, rank: (t.building ? 0 : q ? 1 : 2) + (t.wikidata || t.wikipedia ? 0 : 0.4), size: q ? G.distance(q.minlat, q.minlon, q.maxlat, q.maxlon) : 0 }); continue; // of several names in one house, the one the encyclopedias know is the name of the house
+        const q = e.bounds, lat = q ? (q.minlat + q.maxlat) / 2 : e.lat, lon = q ? (q.minlon + q.maxlon) / 2 : e.lon; if (t.name && lat !== undefined) cell.names.push({ lat, lon, name: t.name, wd: /^Q\d+$/.test(t.wikidata || '') ? t.wikidata : '', rank: (t.building ? 0 : q ? 1 : 2) + (t.wikidata || t.wikipedia ? 0 : 0.4), size: q ? G.distance(q.minlat, q.minlon, q.maxlat, q.maxlon) : 0 }); continue; // of several names in one house, the one the encyclopedias know is the name of the house
       }
       if (e.type === 'node') {
         if (!t.door && !t.entrance) continue; const w = parseFloat(t.width), lv = t.level !== undefined ? levelsOf(t.level) : [];
@@ -146,9 +146,9 @@
     }
     // What the houses are called. A name that belongs to something much larger than the house (a campus) is not its name.
     // Each part keeps the name that lies in it; the whole house goes by the best of them (and of equally good ones, by that of the part with the most rooms)
-    for (const p of all) { p.name = ''; p.named = 9; }
-    for (const cell of I.cells.values()) if (cell.data) for (const n of cell.data.names) { let best = null, bd = n.rank >= 2 ? 0.01 : 30; Ph.near(n.lat, n.lon, 30, -1e9, (c, b, x, z) => { const p = c.plans && c.plans[b]; if (!p || !p.X || p.gy === undefined) return; const d = W.inside(c, b, x, z) ? 0 : Ph.edge(c, b, x, z, N).d; if (d < bd) { bd = d; best = p; } }); if (best && n.rank < best.named && !(n.rank >= 1 && n.rank < 2 && n.size > best.r * 5)) { best.name = n.name; best.named = n.rank; } }
-    for (const x of Xs.values()) { let top = null; for (const p of x.parts) if (p.name && (!top || p.named < top.named || (p.named === top.named && p.polys.length > top.polys.length))) top = p; x.name = top ? top.name : ''; }
+    for (const p of all) { p.name = ''; p.named = 9; p.wd = ''; }
+    for (const cell of I.cells.values()) if (cell.data) for (const n of cell.data.names) { let best = null, bd = n.rank >= 2 ? 0.01 : 30; Ph.near(n.lat, n.lon, 30, -1e9, (c, b, x, z) => { const p = c.plans && c.plans[b]; if (!p || !p.X || p.gy === undefined) return; const d = W.inside(c, b, x, z) ? 0 : Ph.edge(c, b, x, z, N).d; if (d < bd) { bd = d; best = p; } }); if (best && n.wd && !best.wd) best.wd = n.wd; if (best && n.rank < best.named && !(n.rank >= 1 && n.rank < 2 && n.size > best.r * 5)) { best.name = n.name; best.named = n.rank; if (n.wd) best.wd = n.wd; } }
+    for (const x of Xs.values()) { let top = null; for (const p of x.parts) if (p.name && (!top || p.named < top.named || (p.named === top.named && p.polys.length > top.polys.length))) top = p; x.name = top ? top.name : ''; x.wd = (top && top.wd) || (x.parts.find(p => p.wd) || {}).wd || ''; }
     for (const p of all) { if (p.hidden && (!I.on || !I.on.X || p.X !== I.on.X)) shell(p, false); marks(p); }
   }
 
@@ -261,6 +261,50 @@
     const at = c.cells[0].m.geometry.attributes.aPos; at.addUpdateRange(from, n); at.needsUpdate = true; p.hidden = hide;
   }
 
+  /* ---- what a house holds ----
+     Rooms that nobody has furnished are bare. But of many houses the world knows more than their walls: what a museum
+     keeps (Wikidata lists the works, and Wikimedia Commons has pictures of them), or what the house looks like (its own
+     category of photographs on Commons). Those pictures are hung on the real walls of the floor you are on, the walls
+     nearest to you first, each with a small plate that says what it is and whose picture it is. Nothing is invented:
+     a house the world knows nothing about stays bare. */
+  const HOLD = new Map(), asker = { signal: new AbortController().signal };
+  const holdings = wd => { if (!HOLD.has(wd)) HOLD.set(wd, (async () => {
+    const H = OW.help, works = [], seen = new Set(); let rows = [];
+    try { rows = await H.wikidata(asker, `SELECT ?w ?l ?img ?ml ?d WHERE { { ?w wdt:P276 wd:${wd} } UNION { ?w wdt:P195 wd:${wd} } ?w wdt:P18 ?img . OPTIONAL { ?w rdfs:label ?l FILTER(LANG(?l) = "en") } OPTIONAL { ?w wdt:P170 ?m . ?m rdfs:label ?ml FILTER(LANG(?ml) = "en") } OPTIONAL { ?w wdt:P571 ?d } } LIMIT 120`); } catch (e) { rows = []; }
+    for (const r of rows) { const id = r.w.value.split('/').pop(); let file = ''; try { file = decodeURIComponent(String(r.img.value).split('/Special:FilePath/')[1] || ''); } catch (e) { /* a name that cannot be read */ } if (!file || seen.has(id)) continue; seen.add(id); works.push({ id, file, title: (r.l && r.l.value) || file.replace(/\.\w+$/, '').replace(/_/g, ' '), by: (r.ml && r.ml.value) || '', year: r.d ? String(r.d.value).replace(/^(-?)0*(\d+)-.*/, '$1$2') : '', work: true }); }
+    if (works.length < 6) { // no collection on record: then the photographs people have given of the house itself
+      try { const j = await OW.net.json(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${wd}&property=P373&format=json&origin=*`, { keep: 604800 }), c = ((((((j.claims || {}).P373 || [])[0] || {}).mainsnak || {}).datavalue) || {}).value;
+        if (c) { const k = await OW.net.json(`https://commons.wikimedia.org/w/api.php?action=query&list=categorymembers&cmtitle=${encodeURIComponent('Category:' + c)}&cmtype=file&cmlimit=80&format=json&formatversion=2&origin=*`, { keep: 604800 }); for (const m of (k.query && k.query.categorymembers) || []) if (/\.(jpe?g|png|tiff?|webp)$/i.test(m.title) && works.length < 60) works.push({ id: 'f' + m.pageid, file: m.title.replace(/^File:/, ''), title: m.title.replace(/^File:/, '').replace(/\.\w+$/, '').replace(/_/g, ' '), by: '', year: '' }); } } catch (e) { /* then it stays bare */ } }
+    for (let k = 0; k < works.length; k += 50) { try { const part = works.slice(k, k + 50), j = await OW.net.json(`https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(part.map(w => 'File:' + w.file).join('|'))}&prop=imageinfo&iiprop=url%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist&iiurlwidth=640&format=json&formatversion=2&origin=*`, { keep: 604800 }), by = new Map(); for (const pg of (j.query && j.query.pages) || []) by.set(String(pg.title).replace(/^File:/, '').replace(/_/g, ' '), pg);
+        for (const w of part) { const pg = by.get(w.file.replace(/_/g, ' ')), ii = pg && (pg.imageinfo || [])[0]; if (!ii || !ii.thumburl) continue; const x = ii.extmetadata || {}; w.img = ii.thumburl; w.ratio = ii.thumbwidth && ii.thumbheight ? ii.thumbwidth / ii.thumbheight : 1.3; w.page = ii.descriptionurl; w.credit = [H.short(H.plain((x.Artist || {}).value || ''), 60), (x.LicenseShortName || {}).value || 'licence on its page', 'Wikimedia Commons'].filter(Boolean).join(', '); } } catch (e) { /* those go without a picture, and are left out */ } }
+    return works.filter(w => w.img);
+  })()); return HOLD.get(wd); };
+  const matPic = () => OW.gfx.material({ ...OW.gfx.STENCIL.mark, side: T.DoubleSide, uniforms: { uTex: { value: null } }, // one for each picture: they share their program, and each keeps its own picture
+    vs: `varying vec2 vQ; varying vec3 vP; void main(){ vQ = uv; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fs: `uniform sampler2D uTex; varying vec2 vQ; varying vec3 vP; void main(){ vec3 c = pow(texture(uTex, vQ).rgb, vec3(2.2)) * mix(1., .72, smoothstep(6., 60., distance(vP, uCam))); gl_FragColor = vec4(tone(lamp(c * .6)), 1.); }` });
+  let hung = null;
+  const unhang = () => { const h = hung; hung = null; if (!h) return; for (const g of h.groups) { OW.unplace(g); OW.view.scene.remove(g); g.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material && q.material.uniforms && q.material.uniforms.uTex.value) { q.material.uniforms.uTex.value.dispose(); q.material.dispose(); } }); } if (h.pins) h.pins.off(); };
+  async function hang(p, l) {
+    const X = p.X, key = X.wd + '|' + l + '|' + X.parts.length; if (hung && hung.key === key) return; unhang(); const mine = (hung = { key, groups: [], pins: null }), works = await holdings(X.wd); if (hung !== mine || !works.length) return;
+    /* the walls of this floor, each cut into places a few steps apart, on the side that looks into a room */
+    const spots = [];
+    for (const q of X.parts) { if (!q.ready || !q.levels.includes(l)) continue; const F = floorOf(q, l), rooms = F.rooms; q.c.frame.toWorld(cam.lat, cam.lon, 0, tmp); const cx = tmp[0], cz = tmp[2];
+      const open = (ax, az) => (rooms.some(r => r.kind !== 'room' && inPoly(r.xz, ax, az)) ? 2 : rooms.some(r => inPoly(r.xz, ax, az)) ? 1 : 0);
+      const add = (s, nx, nz) => { const len = Math.hypot(s[2] - s[0], s[3] - s[1]); if (len < 2.6) return; const n = Math.max(1, Math.floor(len / 3.6)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = s[0] + (s[2] - s[0]) * t, z = s[1] + (s[3] - s[1]) * t; spots.push({ q, x: x + nx * 0.06, z: z + nz * 0.06, nx, nz, y: F.y - q.drop, top: F.y, wide: Math.min(1.5, len / n - 0.8), d: Math.hypot(x - cx, z - cz) }); } };
+      for (const s of F.shell) add(s, -s[4], -s[5]);
+      for (const s of F.inner) { const dx = s[2] - s[0], dz = s[3] - s[1], len = Math.hypot(dx, dz) || 1, mx = (s[0] + s[2]) / 2, mz = (s[1] + s[3]) / 2; let nx = dz / len, nz = -dx / len; if (open(mx - nx * 0.8, mz - nz * 0.8) > open(mx + nx * 0.8, mz + nz * 0.8)) { nx = -nx; nz = -nz; } add(s, nx, nz); } }
+    spots.sort((a, b) => a.d - b.d); const n = Math.min(spots.length, works.length, 36), groups = new Map(), items = [], lv = X.levels.indexOf(l), from = works.length > n ? (Math.max(0, lv) * n) % works.length : 0; // each floor gets other pictures, as far as they go
+    for (let k = 0; k < n; k++) { const s = spots[k], w = works[(from + k) % works.length]; let g = groups.get(s.q); if (!g) { g = new T.Group(); groups.set(s.q, g); mine.groups.push(g); OW.view.scene.add(g); OW.place(g, s.q.c.lat, s.q.c.lon, 0); }
+      const W0 = Math.min(s.wide, w.ratio > 1 ? 1.5 : 1.5 * w.ratio), H0 = Math.min(1.35, W0 / w.ratio), hw = (H0 * w.ratio) / 2, hh = H0 / 2, rx = s.nz, rz = -s.nx, y = s.y + 1.58, P = [s.x - rx * hw, y + hh, s.z - rz * hw, s.x - rx * hw, y - hh, s.z - rz * hw, s.x + rx * hw, y - hh, s.z + rz * hw, s.x + rx * hw, y + hh, s.z + rz * hw];
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('uv', new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 1, 1, 1, 0]), 2)); geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeBoundingSphere();
+      const m = new T.Mesh(geo, matPic()); m.renderOrder = -2; m.visible = false; g.add(m);
+      OW.net.blob(w.img, { keep: 0, tries: 2 }).then(b => createImageBitmap(b)).then(bm => { if (hung !== mine) return bm.close(); const cv = document.createElement('canvas'), k2 = 384 / Math.max(bm.width, bm.height), iw = Math.round(bm.width * k2), ih = Math.round(bm.height * k2), fr = 14, cx = cv.getContext('2d'); cv.width = iw + fr * 2; cv.height = ih + fr * 2; cx.fillStyle = '#2a211a'; cx.fillRect(0, 0, cv.width, cv.height); cx.fillStyle = '#e9e2d2'; cx.fillRect(4, 4, cv.width - 8, cv.height - 8); cx.drawImage(bm, fr, fr, iw, ih); bm.close();
+        const t = new T.CanvasTexture(cv); t.flipY = false; t.colorSpace = T.NoColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; m.material.uniforms.uTex.value = t; m.visible = true; }).catch(() => {});
+      items.push({ ...geoAt(s.q, s.x + s.nx * 0.04, s.z + s.nz * 0.04, s.top + 0.62), icon: 'photo', size: 0.42, title: H2(w), card: { img: w.img, title: w.title, sub: [w.by, w.year].filter(Boolean).join(', '), text: w.work ? `Kept in ${I.nameOf(p) || 'this house'}, as Wikidata has it. The picture hangs where there was a free wall, not where the work really hangs.` : `A photograph of ${I.nameOf(p) || 'this house'}, given to Wikimedia Commons.`, link: w.page, linkText: 'Its page on Wikimedia Commons', credit: w.credit } }); }
+    if (items.length) mine.pins = OW.pins.make({ color: '#f6cea0', noGhost: true, noStem: true, labelRange: 7 }).set(items);
+  }
+  const H2 = w => OW.help.short([w.title, w.by].filter(Boolean).join(', '), 60);
+
   /* ---- every frame ---- */
   let clock = 0, sig = '';
   const gone = p => { drop(p.mesh); drop(p.gate); if (p.signs) p.signs.off(); p.mesh = p.gate = p.signs = null; p.ready = false; I.plans.delete(p.k); if (I.on === p) I.on = null; if (I.near === p) I.near = null; };
@@ -288,6 +332,7 @@
       if (p.mesh) { p.mesh.group.visible = !!here; if (p.mesh.pins) p.mesh.pins.group.visible = !!here && p.mesh.l === I.level; } // from outside the walls hide it all anyway
       if (!here && p.X.ways.length && d < nd && up) { nd = d; near = p; }
     }
+    if (on && on.X && on.X.wd) hang(on, I.level); else if (hung && !on) unhang();
     I.near = near; I.room = null;
     if (on) { on.c.frame.toWorld(cam.lat, cam.lon, 0, tmp); for (const r of on.polys) if (r.lv.includes(I.level) && inPoly(r.xz, tmp[0], tmp[2])) { I.room = r; if (r.kind === 'room') break; } }
     const s = (on ? I.nameOf(on) + '|' + I.level + '|' + on.levels.join() + '|' + (I.room ? I.room.name || I.room.what : '') : '') + '/' + (near ? near.k : ''); if (s !== sig) { sig = s; if (OW.ui && OW.ui.inside) OW.ui.inside(); }
