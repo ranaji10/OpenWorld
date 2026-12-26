@@ -16,7 +16,7 @@
   'use strict';
   const OW = window.OW, me = OW.me, H = OW.help, esc = H.esc, $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
-  const PLAN = (OW.plan = { preview: true, name: 'Plus', price: 'about €4 a month', mine: 'free', has: () => PLAN.preview || PLAN.mine === 'plus', limits: { free: { pictures: 24, models: 2 }, plus: { pictures: 120, models: 40 } } });
+  const PLAN = (OW.plan = { preview: true, name: 'Plus', price: 'about €4 a month', mine: 'free', has: () => PLAN.preview || PLAN.mine === 'plus', limits: { free: { pictures: 24, models: 2, versions: 3 }, plus: { pictures: 120, models: 40, versions: 12 } } });
   PLAN.limit = k => PLAN.limits[PLAN.has() ? 'plus' : 'free'][k];
 
   /* ---- the things you can do. soon: not built yet, and said so ---- */
@@ -31,7 +31,7 @@
     { id: 'craft', short: 'A Minecraft build', name: 'Bring a Minecraft build or a game city', line: 'A world you built elsewhere, set down on real ground.', plus: true, soon: true },
     { id: 'sim', short: 'A simulation', name: 'Run a simulation and share it', line: 'A flood, a flock, a fire: on the real terrain, for everybody to watch.', plus: true, soon: true },
     { id: 'avatar', short: 'An avatar', name: 'An avatar that lives at an address', line: 'Made from the copy of your own data that services must hand you. It keeps your hours.', plus: true, soon: true },
-    { id: 'house', short: 'A house, before it is built', name: 'Try a house before you build it', line: 'Versions of one design on its real plot, to walk through and compare.', plus: true, soon: true },
+    { id: 'house', short: 'A house, before it is built', name: 'Try a house before you build it', line: 'Set its model down on its real plot, then add further versions of the design under your name, in What you wove in. They stand on the one spot, to switch between, walk through and compare.', plus: `more than ${PLAN.limits.free.versions} versions of one design`, soon: !W().WAY.model, go: () => W().loom(W().WAY.model) },
   ];
   const tag = t => (t.soon ? 'Soon' + (t.plus === true ? ', with Plus' : '') : t.plus === true ? 'Plus' : 'Free');
 

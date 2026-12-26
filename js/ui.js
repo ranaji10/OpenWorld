@@ -92,7 +92,7 @@
   /* does this layer have anything to set while it runs? Buttons that only take you somewhere do not count, and what
      belongs to the profile (who may see a stream, taking it out) is not shown in the world at all. */
   const tunable = d => { const run = L.running.get(d.id); return d.controls.some(c => !c.desk && c.type !== 'button' && (!c.when || c.when(run))); };
-  UI.controls = (box, id) => { const d = L.byId.get(id), run = L.running.get(id); if (d && run) for (const c of d.controls) if (!c.desk && (!c.when || c.when(run))) box.append(control(d, c)); }; /* the settings of a running layer, for a card that wants them (a model of your own) */
+  UI.controls = (box, id, only) => { const d = L.byId.get(id), run = L.running.get(id); if (d && run) for (const c of d.controls) if (!c.desk && (!c.when || c.when(run)) && (!only || only.includes(c.id))) box.append(control(d, c)); }; /* the settings of a running layer, or only some of them, for a card that wants them (a model: its versions for everybody, the rest for its owner) */
   UI.retune = id => { tuned(); if (UI.panelId === id) UI.panel(id, true); }; /* a layer's settings have changed while it runs */
   UI.row = id => {
     const x = rows.get(id); if (!x) return; const { r, b, d, wrap, head } = x, on = L.running.has(id), p = r.querySelector('.note'); b.setAttribute('aria-checked', on); r.classList.toggle('on', on);
@@ -295,6 +295,7 @@
 
   UI.init = () => {
     new ResizeObserver(() => document.documentElement.style.setProperty('--foot', $('#foot').offsetHeight + 'px')).observe($('#foot')); // long credits push the bottom bar up instead of running under it
+    try { if (localStorage.getItem('openworld.hand') === 'left') document.body.classList.add('lefty'); } catch (e) { /* then the usual sides */ } /* the stick on the right, for whoever asked for that in their profile */
     buildLayers(); buildPlaces(); buildRail(); buildBar(); UI.mode(); UI.credits(); clockFace(); tally(); wait(true);
     $('#tips').setAttribute('hidden', ''); $('#help').setAttribute('aria-pressed', 'false'); // how to move is said in one line on the way in; the whole list is behind the ?
     $('#floorUp').onclick = () => { OW.indoor.floor(1); OW.view.canvas.focus({ preventScroll: true }); }; $('#floorDown').onclick = () => { OW.indoor.floor(-1); OW.view.canvas.focus({ preventScroll: true }); };

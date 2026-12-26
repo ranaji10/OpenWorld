@@ -75,7 +75,7 @@
     f.innerHTML = `<h2>${re ? 'Answer' : 'Write'}</h2><p class="lead">${re ? `${esc(toName)} wrote about ${about}: <q>${esc(H.short(re.text, 160))}</q>` : `About ${about}, left here by ${esc(toName)}.`}</p>
 <label><span>Your words</span><textarea rows="5" maxlength="1000" required data-first></textarea></label>
 <fieldset><legend>Who reads it?</legend>
-<label><input type="radio" name="to" value="letter"><span><b>Only ${esc(H.short(toName, 30))}</b>A letter between the two of you. It waits under their name, top right, until they are next here. They can answer you there.</span></label>
+<label><input type="radio" name="to" value="letter"><span><b>Only ${esc(H.short(toName, 30))}</b>A letter between the two of you. It waits under their name, at the top, until they are next here. They can answer you there.</span></label>
 <label><input type="radio" name="to" value="open"><span><b>Everyone</b>Your words stand beside it, under your name, for every visitor to read.</span></label>
 ${re ? '' : '<label><input type="radio" name="to" value="keeper"><span><b>The keeper of Open World</b>If something is wrong with it. Nobody else reads this, and the keeper can take it out.</span></label>'}
 </fieldset>

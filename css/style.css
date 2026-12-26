@@ -253,6 +253,7 @@ body.in #top, body.in #dock, body.in #rail, body.in #tips, body.in #stick, body.
   #stick i { position: absolute; left: 33px; top: 33px; width: 36px; height: 36px; border-radius: 50%; background: var(--sun); }
   #lift { right: 18px; bottom: calc(var(--foot, 22px) + 190px); } #lift .ring { display: flex; width: 48px; height: 48px; margin-top: 8px; touch-action: none; }
   #tips .mouse { display: none; } #tips .touch { display: grid; }
+  .lefty #stick { left: auto; right: 18px; } .lefty #lift { right: auto; left: 18px; } /* the stick on the right, the arrows on the left: asked for in the profile */
 }
 @media (max-width: 820px) {
   :root { --edge: 16px; }
@@ -332,7 +333,7 @@ body.in #top, body.in #dock, body.in #rail, body.in #tips, body.in #stick, body.
 #profIn p { margin: 0 0 12px; max-width: 66ch; color: rgba(244, 239, 230, .88); } #profIn .lead { color: var(--haze); font-size: 15.5px; } #profIn .lead q, #profIn .fine em { color: var(--chalk); font-style: normal; } #profIn .fine { font-size: 13px; color: var(--haze); }
 #profIn .act { margin-top: 0; height: 38px; font-size: 14px; } #profIn .act:disabled, #profIn .quiet:disabled { opacity: .45; pointer-events: none; } #profIn .quiet { padding-left: 0; } #profIn .note { min-height: 1.4em; margin: 0; }
 #profIn .one input[type=number] { width: 100%; height: 38px; padding: 0 14px; border: 1px solid rgba(244, 239, 230, .38); border-radius: 99px; background: var(--veil); color: var(--chalk); font: inherit; font-weight: 500; font-variant-numeric: tabular-nums; } #profIn .one input[type=number]:hover, #profIn .one input[type=number]:focus { border-color: var(--sun); }
-#profIn select { height: 38px; margin-top: 0; padding: 0 14px; border-radius: 99px; }
+#profIn select { height: 38px; margin-top: 0; padding: 0 14px; border-radius: 99px; } #profIn label.act { cursor: pointer; }
 /* a thing of yours: one line in the list, which opens into what can be changed about it */
 .things > .one { margin-bottom: 30px; }
 .thing { border-top: 1px solid var(--line); } .thing:last-child { border-bottom: 1px solid var(--line); }
