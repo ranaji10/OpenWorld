@@ -510,9 +510,13 @@ OW.workerMain = function () {
     if (!paintOnly) {
       const V = N + 1, n = V * V + V * 4, pos = new Float32Array(n * 3), hgt = new Float32Array(n), put = local(z, x, y);
       let lo = 1e9, hi = -1e9; const S = (2 * PI * R * Math.cos(latOf((y + 0.5) / s))) / s, skirt = S * 0.05 + 3;
-      for (let b = 0, i = 0; b < V; b++) for (let a = 0; a < V; a++, i++) { const mx = (x + a / N) / s, my = (y + b / N) / s, h = hAt(D, mx, my); hgt[i] = h; if (h < lo) lo = h; if (h > hi) hi = h; put(mx, my, h, pos, i * 3); }
+      /* Web maps stop at 85 degrees: from the last row of the map a wedge is stretched to the pole, which stands at sea level
+         in the north and 2,835 m up on the ice in the south. The row the wedge starts from is set at that same height on
+         every tile, coarse or fine, so that neighbouring wedges meet without a gap (a tile's own heights differ with its
+         fineness, and nothing hides a gap there). Stretched down to the sea, the ice cap showed as a pinwheel. */
+      const cap = y === 0 ? 0 : y === s - 1 ? 1 : -1, la0 = latOf((y + 0.5) / s), sg = cap ? -1 : 1, hp = cap === 1 ? 2835 : 0;
+      for (let b = 0, i = 0; b < V; b++) for (let a = 0; a < V; a++, i++) { const mx = (x + a / N) / s, my = (y + b / N) / s, h = (cap === 0 && b === 0) || (cap === 1 && b === N) ? hp : hAt(D, mx, my); hgt[i] = h; if (h < lo) lo = h; if (h > hi) hi = h; put(mx, my, h, pos, i * 3); }
       const edge = (e, i) => (e === 0 ? i : e === 1 ? N * V + i : e === 2 ? i * V : i * V + N);
-      const cap = y === 0 ? 0 : y === s - 1 ? 1 : -1, la0 = latOf((y + 0.5) / s), sg = cap ? -1 : 1, hp = cap === 1 ? 2835 : 0; // web maps stop at 85 degrees: the last row is stretched to the pole, which stands at sea level in the north and 2,835 m up on the ice in the south. Stretched down to the sea instead, the ice cap showed as a pinwheel of wedges
       for (let e = 0, i = V * V; e < 4; e++) for (let a = 0; a < V; a++, i++) { const f = edge(e, a); if (e === cap) { pos[i * 3] = 0; pos[i * 3 + 1] = sg * (R + hp) * Math.sin(la0) - R; pos[i * 3 + 2] = -sg * (R + hp) * Math.cos(la0); hgt[i] = hp; continue; } pos[i * 3] = pos[f * 3]; pos[i * 3 + 1] = pos[f * 3 + 1] - skirt; pos[i * 3 + 2] = pos[f * 3 + 2]; hgt[i] = hgt[f]; }
       Object.assign(out, { pos, hgt, lo, hi }); move.push(pos.buffer, hgt.buffer);
     }
