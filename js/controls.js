@@ -19,12 +19,23 @@
   const maxPitch = h => (h < 60000 ? 88 : clamp(88 - smooth(60000, 400000, h) * 78 - dip(h) * 0.75, -88, 88));
   const orbiting = () => cam.agl > 80000;
 
+  /* How much stands on the ground at a spot of a photographed city: a parked car, a hedge, a tree. Nothing of it stops
+     you (js/phys.js knows houses only), but nobody wants to be set down in the middle of a bush. */
+  const lump = (lat, lon) => { const M = OW.mesh, g = OW.world.heightAt(lat, lon); if (!M || !M.live || g === null) return 0; const t = M.top(lat, lon); return t === null ? 0 : t - g; };
+  /* the nearest spot where you can stand in the open, looked for in rings round the one asked for, ahead of you first */
+  const around = (lat, lon, ok, far = 40) => { if (ok(lat, lon)) return [lat, lon]; for (const r of [1.5, 3, 5, 8, 12, 18, 26, 40]) { if (r > far) break; for (let k = 0; k < 12; k++) { const p = G.dest(lat, lon, cam.heading + k * 30 * (k % 2 ? 1 : -1), r); if (ok(p[0], p[1])) return p; } } return null; };
+  const openGround = (lat, lon) => around(lat, lon, (a, b) => { const g = OW.world.heightAt(a, b); return g !== null && lump(a, b) < 0.45 && OW.phys.free(a, b, g + 0.45, g + EYE + 0.2, OW.phys.walkR + 0.3); });
+  /* and the nearest spot with nothing over your head: no storey above a passage, no eaves, no crown of a tree */
+  const openSky = (lat, lon, feet) => around(lat, lon, (a, b) => { const P = OW.phys, M = OW.mesh, t = M && M.live ? M.top(a, b) : null; return (t === null || t < feet + 2.4) && P.ceiling(a, b, feet + EYE) > feet + 60 && P.within(a, b, feet + 0.6, feet + 50) === null; }, 26);
   C.setMode = m => {
     if (m === cam.mode && !cam.flight) return;
-    cam.flight = null; spot = null;
+    cam.flight = null; spot = null; cam.turnTo = null;
     if (m === 'drive') { if (cam.agl > 60) return C.flyTo({ lat: cam.lat, lon: cam.lon, agl: 6, pitch: -8, then: 'drive' }); park(); cam.mode = 'drive'; cam.fall = 0; cam.hold = null; if (OW.ui) OW.ui.mode(); return; }
-    if (m === 'walk') { const f = cam.agl < 600 ? OW.phys.floor(cam.lat, cam.lon, cam.h) : null, on = f === null ? 0 : Math.max(0, f - cam.ground); if (cam.h - cam.ground - on > 60) C.flyTo({ lat: cam.lat, lon: cam.lon, agl: on + EYE, pitch: -2, then: 'walk' }); else { cam.mode = 'walk'; cam.fall = 0; } } // down to whatever is right below: the street, or the roof you hover over
-    else { cam.mode = 'fly'; if (cam.agl < 12) C.flyTo({ lat: cam.lat, lon: cam.lon, agl: 45, pitch: Math.min(cam.pitch, -12), time: 1.6 }); }
+    if (m === 'walk') { const f = cam.agl < 600 ? OW.phys.floor(cam.lat, cam.lon, cam.h) : null, on = f === null ? 0 : Math.max(0, f - cam.ground), p = (on < 0.6 && cam.agl < 600 && openGround(cam.lat, cam.lon)) || [cam.lat, cam.lon], hop = G.distance(cam.lat, cam.lon, p[0], p[1]); // down to whatever is right below: the roof you hover over, or the street, there on a spot that is free
+      if (cam.h - cam.ground - on > 60 || hop > 0.5) C.flyTo({ lat: p[0], lon: p[1], agl: on + EYE, pitch: -2, then: 'walk', time: cam.h - cam.ground - on > 60 ? 0 : 0.9 }); else { cam.mode = 'walk'; cam.fall = 0; } }
+    else { /* up and away: out by the door first if you are in a house, and from a spot with open sky, so that no ceiling, no eaves and no tree is flown through */
+      if (cam.agl < 12 && OW.indoor && OW.indoor.on) OW.indoor.out(); cam.mode = 'fly';
+      if (cam.agl < 12) { const feet = cam.h - EYE, p = openSky(cam.lat, cam.lon, feet) || [cam.lat, cam.lon]; C.flyTo({ lat: p[0], lon: p[1], agl: 45, pitch: Math.min(cam.pitch, -12), time: 1.6 }); } }
     if (OW.ui) OW.ui.mode();
   };
 
@@ -52,6 +63,10 @@
     C.flyTo({ lat: p[0], lon: p[1], agl, pitch: want, heading: high ? 0 : head });
   };
 
+  /* Bring a spot to the middle of the picture: from the height and at the tilt you have, unless you say otherwise. */
+  C.centre = (lat, lon, o = {}) => { const agl = o.agl ?? cam.agl, pitch = o.pitch ?? (agl > 1e6 ? -89 : cam.pitch), head = o.heading ?? (agl > 1e6 ? 0 : cam.heading), back = ahead(agl, pitch), p = back > 1 ? G.dest(lat, lon, head + 180, back) : [lat, lon]; C.flyTo({ lat: p[0], lon: p[1], agl, pitch, heading: head, time: o.time ?? 1.3 }); };
+  /* North up. Whatever is in the middle of the picture stays there, seen at the tilt that suits the height; from orbit that is straight down on it. On foot you only turn. */
+  C.level = () => { if (cam.flight) return; if (cam.mode !== 'fly') { if (cam.mode === 'walk') cam.turnTo = 0; return; } const a = Math.max(2, cam.agl), d = ahead(a, cam.pitch), s = d > 1 ? G.dest(cam.lat, cam.lon, cam.heading, d) : [cam.lat, cam.lon]; C.centre(s[0], s[1], { heading: 0, pitch: a > 1e6 ? -89 : a > 20000 ? -52 : a > 700 ? -34 : a > 30 ? Math.min(cam.pitch, -16) : cam.pitch, time: 1.1 }); };
   C.init = el => {
     const ptr = new Map(); let down = null, pinch = 0;
     const look = (dx, dy) => { spot = null; const k = cam.fov / innerHeight; cam.heading = (cam.heading - (dx * k) / Math.max(0.35, Math.cos(cam.pitch * G.D2R)) + 360) % 360; cam.pitch = clamp(cam.pitch + dy * k, -89, maxPitch(cam.h)); };
@@ -64,20 +79,20 @@
       const p = ptr.get(e.pointerId); if (!p) { if (C.onMove) C.onMove(e.clientX, e.clientY); return; }
       const dx = e.clientX - p[0], dy = e.clientY - p[1];
       if (ptr.size === 2) { const o = [...ptr.entries()].find(q => q[0] !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); zoom -= Math.log(b / Math.max(1, a)) * 1.4; pinch = 1; }
-      else if (down) { down.far += Math.abs(dx) + Math.abs(dy); if (down.far > 4) { if (orbiting() && down.b === 0 && cam.pitch < -30) pan(dx, dy); else look(dx, dy); moved = true; } }
+      else if (down) { down.far += Math.abs(dx) + Math.abs(dy); if (down.far > 4) { if (orbiting() && down.b === 0 && !e.shiftKey && (cam.pitch < -30 || cam.agl > 4e5)) pan(dx, dy); else look(dx, dy); moved = true; } /* from high up a drag turns the globe under you; with Shift or the other button you look round instead */ }
       p[0] = e.clientX; p[1] = e.clientY;
     });
     const up = e => { ptr.delete(e.pointerId); if (down && !pinch && down.far <= 6 && performance.now() - down.t < 450 && e.type === 'pointerup' && C.onClick) C.onClick(e.clientX, e.clientY); if (!ptr.size) { down = null; pinch = 0; C.held = false; } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('wheel', e => { e.preventDefault(); C.stop(); zoom += clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * 0.0016; moved = true; }, { passive: false });
-    el.addEventListener('dblclick', e => { const p = OW.view.pick(e.clientX, e.clientY); if (!p) return; const d = G.distance(cam.lat, cam.lon, p.lat, p.lon), b = G.bearing(cam.lat, cam.lon, p.lat, p.lon), agl = cam.mode === 'walk' ? EYE : clamp(cam.agl * 0.35, 12, 4e6), stop = Math.max(0, d - Math.min(d * 0.4, agl * 1.8)); const q = G.along(cam.lat, cam.lon, p.lat, p.lon, d ? stop / d : 0); C.flyTo({ lat: q[0], lon: q[1], agl, heading: b, pitch: cam.mode === 'walk' ? cam.pitch : clamp(cam.pitch, -50, -14), then: cam.mode === 'walk' ? 'walk' : null }); });
+    el.addEventListener('dblclick', e => { const p = OW.view.pick(e.clientX, e.clientY); if (!p) return; if (orbiting()) return C.centre(p.lat, p.lon, { agl: Math.max(60000, cam.agl * 0.5) }); /* from orbit: that spot to the middle of the picture, and half as high */ const d = G.distance(cam.lat, cam.lon, p.lat, p.lon), b = G.bearing(cam.lat, cam.lon, p.lat, p.lon), agl = cam.mode === 'walk' ? EYE : clamp(cam.agl * 0.35, 12, 4e6), stop = Math.max(0, d - Math.min(d * 0.4, agl * 1.8)); const q = G.along(cam.lat, cam.lon, p.lat, p.lon, d ? stop / d : 0); C.flyTo({ lat: q[0], lon: q[1], agl, heading: b, pitch: cam.mode === 'walk' ? cam.pitch : clamp(cam.pitch, -50, -14), then: cam.mode === 'walk' ? 'walk' : null }); });
     addEventListener('keydown', e => { if (typing() || e.ctrlKey || e.metaKey || e.altKey) return; if (MOVE.test(e.code)) { if (document.activeElement && document.activeElement !== document.body && document.activeElement !== el && (e.code === 'Space' || /Arrow/.test(e.code))) return; keys.add(e.code); C.stop(); e.preventDefault(); moved = true; } else if (e.code === 'KeyF') C.setMode(cam.mode === 'walk' ? 'fly' : 'walk'); else if (e.code === 'KeyG') C.setMode(cam.mode === 'drive' ? 'walk' : 'drive'); });
     addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   };
   C.used = () => moved;
 
   /* ---- the car ---- */
-  const car = { lat: 0, lon: 0, h: 0, head: 0, v: 0, orbit: 0, tilt: 0, roll: 0, body: null, wheels: [], last: [0, -8] };
+  const car = (C.car = { lat: 0, lon: 0, h: 0, head: 0, v: 0, orbit: 0, tilt: 0, roll: 0, body: null, wheels: [], last: [0, -8] });
   function build() {
     const T = THREE, g = new T.Group(), S = OW.gfx.solid, paint = S({ color: '#e9dcc3', shine: 0.7 }), dark = S({ color: '#1d1b19', shine: 0.2 }), glass = S({ color: '#27323a', shine: 1 }), front = S({ color: '#fff2cf', self: 3 }), rear = S({ color: '#b3261a', self: 1.4 });
     const box = (w, h, l, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, l), m); q.position.set(x, y, z); g.add(q); return q; };
@@ -119,7 +134,7 @@
       const far = smooth(3e5, 3e6, agl); cam.pitch = clamp((f.p0 + (f.p1 - f.p0) * smooth(0.1, 0.95, t)) * (1 - far * 0.7 * Math.sin(Math.PI * t)) - 80 * far * 0.7 * Math.sin(Math.PI * t), -89, maxPitch(cam.h));
       if (t >= 1) { // set down: if that is inside a wall, the nearest free spot (walking) or the roof (flying)
         cam.flight = null; cam.fall = 0; if (f.then === 'walk') cam.mode = 'walk'; if (f.then === 'drive') { cam.mode = 'drive'; park(); }
-        if (cam.agl < 400) { if (cam.mode === 'walk') Ph.escape(cam, cam.h - EYE + 0.45, cam.h + 0.2, Ph.walkR); else { const top = Ph.within(cam.lat, cam.lon, cam.h - Ph.flyR, cam.h + Ph.flyR); if (top !== null) cam.h = top + EYE; } }
+        if (cam.agl < 400) { if (cam.mode === 'walk') { Ph.escape(cam, cam.h - EYE + 0.45, cam.h + 0.2, Ph.walkR); if (!(OW.indoor && OW.indoor.at(cam.lat, cam.lon, cam.h)) && lump(cam.lat, cam.lon) >= 0.45 && Ph.floor(cam.lat, cam.lon, cam.h - EYE) < (g ?? cam.ground) + 0.6) { const p = openGround(cam.lat, cam.lon); if (p) { cam.lat = p[0]; cam.lon = p[1]; } } } else { const top = Ph.within(cam.lat, cam.lon, cam.h - Ph.flyR, cam.h + Ph.flyR); if (top !== null) cam.h = top + EYE; } }
         if (cam.mode === 'fly' && f.h1 < 60000) cam.hold = f.h1; // see below
         if (f.done) f.done(); if (OW.ui) OW.ui.mode();
       }
@@ -127,9 +142,10 @@
       /* At the far end of a flight the ground is often still a coarse stand-in and can be hundreds of metres out. Until it has
          come into focus, or you touch anything, you are kept at the height above the ground that the flight was for. */
       if (cam.hold) { if (keys.size || touch.x || touch.y || touch.up || Math.abs(zoom) > 0.0004 || cam.mode !== 'fly') cam.hold = null; else if (g !== null) { const want = g + cam.hold; if (Ph.within(cam.lat, cam.lon, want - Ph.flyR, want + Ph.flyR) !== null) cam.hold = null; else { cam.h = Math.max(cam.h + (want - cam.h) * Math.min(1, dt * 6), g + EYE); if (fine && Math.abs(want - cam.h) < 0.3) cam.hold = null; } } } // not into a house that stands there: its roof decides then
+      if (cam.turnTo != null) { const d = ((cam.turnTo - cam.heading + 540) % 360) - 180; if (Math.abs(d) < 0.4 || C.held) cam.turnTo = null; else cam.heading = (cam.heading + d * Math.min(1, dt * 7) + 360) % 360; }
       const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.fast;
       const fwd = clamp(k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + touch.y, -1, 1), side = clamp(k('KeyD') - k('KeyA') + touch.x, -1, 1), up = clamp(k('KeyE') + k('Space') - k('KeyQ') - k('KeyC') + touch.up, -1, 1), turn = k('ArrowRight') - k('ArrowLeft');
-      cam.heading = (cam.heading + turn * 70 * dt + 360) % 360; if (fwd || side || up || turn || cam.mode !== 'fly') spot = null;
+      cam.heading = (cam.heading + turn * 70 * dt + 360) % 360; if (turn) cam.turnTo = null; if (fwd || side || up || turn || cam.mode !== 'fly') spot = null;
       if (cam.mode === 'walk' && up > 0) { cam.mode = 'fly'; cam.v[2] = 0; if (OW.ui) OW.ui.mode(); }
       const walk = cam.mode === 'walk', low = cam.h - cam.ground < 450; // only near the ground is there anything to bump into
       const v = walk ? (fast ? 15 : 5.2) : (8 + cam.agl * 0.62) * (fast ? 3 : 1), r = cam.heading * G.D2R, e = 1 - Math.exp(-dt * (walk ? 11 : 5.5));

@@ -2,6 +2,14 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // The keeper of Open World: one account. It may take a public thing off the shelf, remove a note from a
+    // public list of notes, remove words said in public, and read what visitors reported. It can read nobody's
+    // private streams and nobody's letters.
+    function keeper() {
+      return request.auth != null && request.auth.uid == 'KEEPER_UID';
+    }
+
     // Streams that people have woven into Open World.
     // A public one is listed for every visitor. A private one can be read by its owner alone.
     // Only somebody who is signed in can make one, and only its owner can change or remove it.
@@ -21,10 +29,74 @@ service cloud.firestore {
           && d.at is number
           && (!('items' in d) || (d.items is list && d.items.size() <= 300));
       }
+      // the keeper: a public thing may be made private, and its list of notes may get shorter. Nothing else.
+      function tidied() {
+        return keeper() && resource.data.public == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['public', 'items'])
+          && (request.resource.data.public == false || request.resource.data.public == resource.data.public)
+          && request.resource.data.get('items', []).size() <= resource.data.get('items', []).size();
+      }
       allow read: if resource.data.public == true || mine();
       allow create: if request.auth != null && sound(request.resource.data);
-      allow update: if mine() && sound(request.resource.data);
+      allow update: if (mine() && sound(request.resource.data)) || tidied();
       allow delete: if mine();
+    }
+
+    // What people say to each other about a thing that was woven in.
+    // open == true: words that stand beside the thing for every visitor. open == false: a letter, which only its
+    // writer and the one it is written to can read.
+    // Words are written to the owner of a public thing, or by that owner in answer to somebody who wrote first.
+    // The name of an entry is its writer and the quarter minute it was written in, so nobody writes more than four
+    // a minute and nothing can be written over.
+    match /words/{id} {
+      function d() { return request.resource.data; }
+      function thing() { return get(/databases/$(database)/documents/weaves/$(d().weave)).data; }
+      function first() { return get(/databases/$(database)/documents/words/$(d().re)).data; }
+      function party() {
+        return request.auth != null && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      }
+      allow read: if resource.data.open == true || party();
+      allow create: if request.auth != null
+        && d().keys().hasOnly(['weave', 'about', 'title', 'owner', 'to', 'from', 'by', 'text', 'open', 'at', 'lat', 'lon', 're'])
+        && d().at is int
+        && id == request.auth.uid + '_' + string(int(d().at / 15000))
+        && d().at > request.time.toMillis() - 300000 && d().at < request.time.toMillis() + 300000
+        && d().from == request.auth.uid
+        && d().to is string && d().to != d().from
+        && d().owner is string
+        && d().weave is string && d().weave.size() > 0 && d().weave.size() <= 64
+        && d().about is string && d().about.size() > 0 && d().about.size() <= 140
+        && d().title is string && d().title.size() <= 80
+        && d().by is string && d().by.size() <= 40
+        && d().text is string && d().text.size() > 0 && d().text.size() <= 1000
+        && d().open is bool
+        && (!('lat' in d()) || d().lat is number) && (!('lon' in d()) || d().lon is number)
+        && thing().public == true && thing().owner == d().owner
+        && ((!('re' in d()) && d().to == d().owner)
+          || (d().re is string && d().from == d().owner && first().to == request.auth.uid && first().from == d().to));
+      allow delete: if request.auth != null
+        && (resource.data.from == request.auth.uid
+          || resource.data.owner == request.auth.uid
+          || (resource.data.to == request.auth.uid && resource.data.open == false)
+          || (keeper() && resource.data.open == true));
+    }
+
+    // What visitors tell the keeper is wrong. Anybody signed in can write one, once a minute. Only the keeper reads them.
+    match /reports/{id} {
+      function r() { return request.resource.data; }
+      allow create: if request.auth != null
+        && r().keys().hasOnly(['weave', 'about', 'title', 'why', 'from', 'by', 'at', 'lat', 'lon'])
+        && r().at is int
+        && id == request.auth.uid + '_' + string(int(r().at / 60000))
+        && r().at > request.time.toMillis() - 300000 && r().at < request.time.toMillis() + 300000
+        && r().from == request.auth.uid
+        && r().weave is string && r().weave.size() <= 64
+        && r().about is string && r().about.size() <= 140
+        && r().title is string && r().title.size() <= 80
+        && r().by is string && r().by.size() <= 40
+        && r().why is string && r().why.size() > 0 && r().why.size() <= 500
+        && (!('lat' in r()) || r().lat is number) && (!('lon' in r()) || r().lon is number);
+      allow read, delete: if keeper();
     }
   }
 }

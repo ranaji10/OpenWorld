@@ -81,7 +81,7 @@
       n.box = d.box; n.bytes = d.pos.byteLength + d.uv.byteLength + (d.bm ? d.bm.width * d.bm.height * 5.4 : 0); bytes += n.bytes; loaded++;
       n.mesh = new T.Mesh(g, m); n.mesh.renderOrder = -3; n.mesh.visible = false; OW.view.scene.add(n.mesh); OW.place(n.mesh, n.lat, n.lon, 0); n.state = 2; // drawn before the land and the drawn houses, so they can make way for it
     };
-    const forget = n => { if (n.mesh) { OW.unplace(n.mesh); OW.view.scene.remove(n.mesh); n.mesh.geometry.dispose(); const t = n.mesh.material.uniforms.uMap.value; if (t) t.dispose(); n.mesh.material.dispose(); n.mesh = null; bytes -= n.bytes; loaded--; } shown.delete(n); n.state = 0; };
+    const forget = n => { n.bins = null; if (n.mesh) { OW.unplace(n.mesh); OW.view.scene.remove(n.mesh); n.mesh.geometry.dispose(); const t = n.mesh.material.uniforms.uMap.value; if (t) t.dispose(); n.mesh.material.dispose(); n.mesh = null; bytes -= n.bytes; loaded--; } shown.delete(n); n.state = 0; };
 
     /* Walk down from the top. A piece that looks too large on the screen is exchanged for its children. Gives back whether
        this part of the model can be shown as it should be, and puts what to draw into out. */
@@ -115,6 +115,21 @@
     };
     /* What of the model stands over this spot right now? 2: a fine piece. 1: a coarse one that is out of the picture, so it does not matter. 0: a coarse one in the picture, or nothing */
     this.covers = (lat, lon) => { let best = 0; for (const n of fine) { const e = (lon - n.lon) * 111195 * Math.cos(n.lat * G.D2R), z = (n.lat - lat) * 111195, b = n.box; if (e >= b[0] && e <= b[2] && z >= b[1] && z <= b[3]) { if (n.r < FINE) return 2; best = 1; } } return best; };
+    /* How high does the model stand over a spot? The highest point there of the finest piece in the picture, and not above
+       `below`: so the roof over your head does not count as the ground under your feet. Null where no fine piece stands.
+       The corners of a piece are sorted into a small grid the first time it is asked, so a question costs a handful of
+       triangles. This is what lets you land beside a hedge instead of in it, and makes a house as high as it looks. */
+    const SURF = 70, binned = n => { if (n.bins) return n.bins; const p = n.mesh.geometry.attributes.position.array, b = n.box, w = Math.max(b[2] - b[0], b[3] - b[1], 1) / 28, cells = new Map(); for (let t = 0; t + 8 < p.length; t += 9) { const x0 = Math.min(p[t], p[t + 3], p[t + 6]), x1 = Math.max(p[t], p[t + 3], p[t + 6]), z0 = Math.min(p[t + 2], p[t + 5], p[t + 8]), z1 = Math.max(p[t + 2], p[t + 5], p[t + 8]); for (let j = Math.floor((z0 - b[1]) / w); j <= Math.floor((z1 - b[1]) / w); j++) for (let i = Math.floor((x0 - b[0]) / w); i <= Math.floor((x1 - b[0]) / w); i++) { const k = j * 64 + i; let l = cells.get(k); if (!l) cells.set(k, (l = [])); l.push(t); } } return (n.bins = { w, cells }); };
+    this.top = (lat, lon, below = 1e9) => {
+      let best = null, br = SURF;
+      for (const n of shown) {
+        if (!n.mesh || n.r >= br) continue; const e = (lon - n.lon) * 111195 * Math.cos(n.lat * G.D2R), z = (n.lat - lat) * 111195, b = n.box; if (e < b[0] || e > b[2] || z < b[1] || z > b[3]) continue;
+        const g = binned(n), l = g.cells.get(Math.floor((z - b[1]) / g.w) * 64 + Math.floor((e - b[0]) / g.w)); if (!l) continue; const p = n.mesh.geometry.attributes.position.array; let y = null;
+        for (const t of l) { const ax = p[t], az = p[t + 2], bx = p[t + 3], bz = p[t + 5], cx = p[t + 6], cz = p[t + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-9) continue; const u = ((bz - cz) * (e - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (e - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v; if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue; const yy = u * p[t + 1] + v * p[t + 4] + w * p[t + 7]; if (yy <= below && (y === null || yy > y)) y = yy; }
+        if (y !== null) { best = y; br = n.r; }
+      }
+      return best;
+    };
     this.off = () => { dead = true; for (const n of nodes.values()) if (n.mesh) forget(n); for (const w of workers) w.terminate(); URL.revokeObjectURL(src); for (const [, d] of arrived) if (d.bm) d.bm.close(); };
     this.ready = start().catch(e => { failed = String(e.message || e); dead = true; throw e; });
     Object.defineProperty(this, 'failed', { get: () => failed });
@@ -139,20 +154,34 @@
     start(on) {
       let city = null, def = null, t = 0, state = '';
       const say = (s, tone) => { if (s !== state) { state = s; on.say(s, tone); } };
-      const leave = () => { if (city) { city.off(); city = null; } def = null; OW.mesh.city = null; on.by(null); };
-      on.off(() => { leave(); judge(null); land(null); });
+      const leave = () => { if (city) { city.off(); city = null; } def = null; OW.mesh.city = null; OW.mesh.live = false; on.by(null); };
+      on.off(() => { leave(); judge(null); land(null); part.w = 0; });
+      /* The plan of the houses round you (white where one stands, a little wider than its outline), painted afresh as you
+         move on, and the spot round which everything that is no house opens: your feet when you walk, the car when you drive. */
+      const part = OW.U.uPart.value, sbox = OW.U.uSolidBox.value, tw = [0, 0, 0], MS = 112, MN = 256, mc = document.createElement('canvas'); mc.width = mc.height = MN; const mx = mc.getContext('2d'), mt = new T.CanvasTexture(mc); mt.flipY = false; mt.generateMipmaps = false; mt.minFilter = mt.magFilter = T.LinearFilter; mt.colorSpace = T.NoColorSpace; OW.U.uSolid.value = mt; on.off(() => { OW.U.uSolid.value = null; mt.dispose(); });
+      let mAt = null, mKey = -1;
+      const plan = (lat, lon) => { mAt = [lat, lon]; mKey = W.stats.buildings; const k = MN / MS; mx.fillStyle = '#000'; mx.fillRect(0, 0, MN, MN); mx.fillStyle = mx.strokeStyle = '#fff'; mx.lineWidth = 2.2 * k; mx.lineJoin = 'round';
+        OW.phys.near(lat, lon, MS * 0.72, -1e9, (c, b, x, z) => { if (!W.standing(c, b)) return; const o = c.o, ring = (a, i0, i1) => { for (let i = i0; i < i1; i++) { const px = (a[i * 2] - x) * k + MN / 2, py = (a[i * 2 + 1] - z) * k + MN / 2; if (i === i0) mx.moveTo(px, py); else mx.lineTo(px, py); } mx.closePath(); }; mx.beginPath(); ring(o.ring, o.start[b], o.start[b + 1]); if (o.hown) for (let h = o.hown[b]; h < o.hown[b + 1]; h++) ring(o.hole, o.hstart[h], o.hstart[h + 1]); mx.fill('evenodd'); mx.stroke(); });
+        mt.needsUpdate = true; };
+      on.frame(() => {
+        const car = OW.controls.car, drive = cam.mode === 'drive' && !cam.flight && car && car.body && car.body.visible, walk = cam.mode === 'walk' && !cam.flight && !cam.inside;
+        if (!OW.mesh.live || !(drive || walk)) { part.w = 0; return; }
+        const lat = drive ? car.lat : cam.lat, lon = drive ? car.lon : cam.lon; OW.frame.toWorld(lat, lon, drive ? car.h : cam.h - 1.7, tw); part.set(tw[0], tw[1], tw[2], drive ? 4.8 : 2.3);
+        if (!mAt || mKey !== W.stats.buildings || G.distance(mAt[0], mAt[1], lat, lon) > 14) plan(lat, lon);
+        OW.frame.toWorld(mAt[0], mAt[1], 0, tw); sbox.set(tw[0], tw[2], 1 / MS);
+      });
       on.frame(dt => {
         t += dt; const near = CITIES.find(c => cam.lon > c.box[0] - 0.4 && cam.lon < c.box[2] + 0.4 && cam.lat > c.box[1] - 0.3 && cam.lat < c.box[3] + 0.3) || null;
         if (near !== def) { leave(); def = near; if (def) { city = new City(def, on); city.ready.catch(() => {}); on.by(def.by[0], def.by[1]); } OW.mesh.city = city; }
-        if (!city) { if (t > 1) { t = 0; judge(null); land(null); say('No city has opened such a model here yet. Prague has', 'none'); } return; }
+        if (!city) { OW.mesh.live = false; if (t > 1) { t = 0; judge(null); land(null); say('No city has opened such a model here yet. Prague has', 'none'); } return; }
         const photo = L.running.has('aerial'), other = [...L.running.values()].some(o => o.draped && o.def.id !== 'aerial'), live = photo && !other && cam.agl < 90000;
         city.frame(dt, live); clear();
-        if (t < 0.25) return; t = 0; const up = live && city.n > 0; judge(up ? city : null); clear(); land(up ? def.box : null);
-        if (city.failed) say('The model did not answer: ' + city.failed, 'warn'); else if (!photo) say('Shown together with the aerial photo. Switch that on, or press Photo', 'none'); else if (other) say('Stepped aside for the map that is laid on the ground', 'none'); else if (!live) say('Come closer to the ground to see it', 'none');
+        if (t < 0.25) return; t = 0; const up = live && city.n > 0; OW.mesh.live = up; judge(up ? city : null); clear(); land(up ? def.box : null);
+        if (city.failed) say('The model did not answer: ' + city.failed, 'warn'); else if (!photo) say('Shown together with the aerial photo. Switch that on, right above this one', 'none'); else if (other) say('Stepped aside for the map that is laid on the ground', 'none'); else if (!live) say('Come closer to the ground to see it', 'none');
         else say(city.n ? `${def.name} as photographed in ${def.year}: ${city.n} pieces in the picture${city.waiting ? ', more on their way' : ''}` : 'Loading', city.n ? '' : 'load');
       });
     },
   });
   { const i = L.list.findIndex(d => d.id === 'aerial'); if (i >= 0) L.list.splice(i + 1, 0, L.list.pop()); } // its switch stands right below the aerial photo's
-  OW.mesh = { CITIES };
+  OW.mesh = { CITIES, live: false, city: null, top: (lat, lon, below) => (OW.mesh.live && OW.mesh.city ? OW.mesh.city.top(lat, lon, below) : null) }; // top: how high the photographed city stands over a spot, or null where it does not
 })();

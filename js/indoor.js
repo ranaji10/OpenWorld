@@ -273,6 +273,7 @@
     for (const c of I.cells.values()) { if (c.state === 'failed' && now > c.retry) I.cells.delete(c.k); else if (I.cells.size > 70 && c.state !== 'asking' && G.distance(c.lat, c.lon, cam.lat, cam.lon) > 6000) I.cells.delete(c.k); }
     settle();
     const on = low || I.on ? I.at(cam.lat, cam.lon, cam.h) : null, X = on ? on.X : null; let near = null, nd = 70;
+    if (on && !I.on && !(I.came && X.ways.some(w => G.distance(w.lat, w.lon, I.came.lat, I.came.lon) < 1.5))) { let best = null, bd = 9; for (const w of X.ways) { const d = G.distance(cam.lat, cam.lon, w.lat, w.lon); if (d < bd) { bd = d; best = w; } } I.came = best && { lat: best.lat, lon: best.lon }; } // you have just walked in: the door you came by is the one Leave takes you back to
     I.on = on; I.level = on ? lvl(on, cam.h - EYE) : null; cam.inside = !!on;
     for (const p of I.plans.values()) {
       if (!p.fine && p.edges && (ground(p) || p.fine)) I.dirty = true; // the doorsteps are measured again too
@@ -298,14 +299,17 @@
   };
   /* the nearest way in of the house beside you (or of the one you are in), with the spots just inside and just outside it */
   I.way = () => {
-    const p = I.on || I.near; if (!p) return null; let best = null, bd = 1e9; for (const w of p.X.ways) { const d = G.distance(cam.lat, cam.lon, w.lat, w.lon); if (d < bd) { bd = d; best = w; } } return best && { w: best, d: bd, name: I.nameOf(best.p), guessed: p.X.guessed };
+    const p = I.on || I.near; if (!p) return null; let best = null, bd = 1e9; for (const w of p.X.ways) { const d = G.distance(cam.lat, cam.lon, w.lat, w.lon); if (d < bd) { bd = d; best = w; } }
+    if (I.on && I.came) { const mine = p.X.ways.find(w => G.distance(w.lat, w.lon, I.came.lat, I.came.lon) < 1.5); if (mine) { best = mine; bd = G.distance(cam.lat, cam.lon, mine.lat, mine.lon); } } // inside, the way out is the way you came in, however far you have walked since
+    return best && { w: best, d: bd, name: I.nameOf(best.p), guessed: p.X.guessed };
   };
   /* step through it: in if you are outside, out if you are inside */
   I.step = () => {
     const q = I.way(); if (!q) return false; const w = q.w, p = w.p, inside = !!I.on, k = inside ? 1.5 : -1.3, g = p.c.frame.toGeo(w.x + w.nx * k, 0, w.z + w.nz * k), s = inside ? 1 : -1;
-    OW.controls.stop(); cam.lat = g.lat; cam.lon = g.lon; cam.heading = (Math.atan2(w.nx * s, -w.nz * s) * G.R2D + 360) % 360; cam.pitch = 0; cam.mode = 'walk'; cam.fall = 0; cam.v = [0, 0, 0];
+    if (!inside) I.came = { lat: w.lat, lon: w.lon }; OW.controls.stop(); cam.lat = g.lat; cam.lon = g.lon; cam.heading = (Math.atan2(w.nx * s, -w.nz * s) * G.R2D + 360) % 360; cam.pitch = 0; cam.mode = 'walk'; cam.fall = 0; cam.v = [0, 0, 0];
     cam.h = (inside ? W.heightAt(g.lat, g.lon) ?? cam.ground : p.X.y0) + EYE; clock = 1; if (OW.ui) OW.ui.mode(); return true;
   };
+  I.out = () => (I.on ? I.step() : false); // out by the door you came in, if you are in a house
   /* a block of houses left memory, or was built again with better roofs: its parts go, and their rooms are placed afresh */
   const forget = c => { for (const p of [...I.plans.values()]) if (p.c === c) gone(p); c.plans = null; for (const cell of I.cells.values()) cell.done.delete(c.k); I.dirty = true; };
   W.offCity.add(forget); W.onAgain.add(c => { forget(c); settle(); }); // at once, so that whoever stands inside is not left in a solid house for a moment

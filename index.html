@@ -21,8 +21,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151311'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23f0c690' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5.5' fill='%23f0c690'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/oldstandard-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/sofiasans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/font.css?v=2026-12-26a">
-<link rel="stylesheet" href="css/style.css?v=2026-12-26a">
+<link rel="stylesheet" href="css/font.css?v=2026-12-26b">
+<link rel="stylesheet" href="css/style.css?v=2026-12-26b">
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="The world. Drag to look around, use W A S D to move, E and Q to rise and sink."></canvas>
@@ -36,6 +36,7 @@
   </div>
   <button id="who" type="button" class="ring" aria-haspopup="dialog" hidden>Sign in</button>
   <button id="menu" type="button" class="ring" aria-expanded="false" aria-controls="post"><span>Layers</span><output id="count"></output></button>
+  <button id="north" type="button" class="ring round" aria-label="North up, with the middle of the picture kept where it is" title="North up, with the middle of the picture kept where it is (N)"><i></i></button>
   <button id="help" type="button" class="ring round" aria-label="How to move" title="How to move">?</button>
 </header>
 
@@ -59,9 +60,8 @@
   <div id="bar">
     <div id="mode"><button type="button" class="ring" data-m="walk">Walk</button><button type="button" class="ring" data-m="fly">Fly</button><button type="button" class="ring" data-m="drive" title="A small car that follows the ground anywhere on Earth">Drive</button><output id="speed" hidden></output></div>
     <div id="when"><span id="clock">12:00</span><div id="day"><input id="hour" type="range" min="0" max="23.98" step="0.05" aria-label="Time of day"></div><button id="live" type="button" class="ring">Now</button></div>
-    <button id="photo" type="button" class="ring" aria-pressed="false" title="The ground and the roofs as a plane photographed them, or as a drawn map">Photo</button>
     <button id="fresh" type="button" class="ring" hidden title="Take me to something people wove into this world that I have not seen yet"><span>Something new</span><output id="freshN"></output></button>
-    <div id="house" hidden><p><b id="houseName"></b><span id="houseFloor"></span></p><button id="floorUp" type="button" class="ring round" aria-label="One floor up" title="One floor up">↑</button><button id="floorDown" type="button" class="ring round" aria-label="One floor down" title="One floor down">↓</button><button id="leave" type="button" class="ring">Leave</button></div>
+    <div id="house" hidden><p><b id="houseName"></b><span id="houseFloor"></span></p><button id="floorUp" type="button" class="ring round" aria-label="One floor up" title="One floor up">↑</button><button id="floorDown" type="button" class="ring round" aria-label="One floor down" title="One floor down">↓</button><button id="leave" type="button" class="ring" title="Back out by the door you came in">Leave</button></div>
     <button id="enter" type="button" class="ring" hidden></button>
   </div>
 </div>
@@ -74,26 +74,30 @@
   <dt>The two arrows</dt><dd>rise and sink</dd>
   <dt>Two fingers</dt><dd>zoom, all the way out to orbit</dd>
   <dt>Double-tap</dt><dd>go there</dd>
+  <dt>Tap a sign</dt><dd>hear what it says, and be taken to it</dd>
   <dt>Drive</dt><dd>the stick becomes pedals and wheel</dd>
 </dl><dl class="mouse">
   <dt>Drag</dt><dd>look around</dd>
   <dt>W A S D</dt><dd>move, with Shift to go faster</dd>
   <dt>E and Q</dt><dd>rise and sink</dd>
   <dt>Scroll</dt><dd>zoom, all the way out to orbit</dd>
-  <dt>Double-click</dt><dd>go there</dd>
+  <dt>Double-click</dt><dd>go there. From orbit it brings that spot to the middle</dd>
+  <dt>Click a sign</dt><dd>hear what it says, and be taken to it</dd>
+  <dt>N</dt><dd>north up, with the middle of the picture kept</dd>
   <dt>F</dt><dd>switch between walking and flying</dd>
   <dt>G</dt><dd>get into the car, or out of it. W and S are its pedals, A and D steer</dd>
-</dl><p>Houses are solid. A lit doorway is a way into one whose rooms are mapped.</p></div>
+</dl><p>Houses are solid. In a photographed city everything else gives way: parked cars, hedges and trees open before you. A lit doorway is a way into a house whose rooms are mapped.</p></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="lift"><button type="button" class="ring round" data-v="1" aria-label="Rise" title="Rise">↑</button><button type="button" class="ring round" data-v="-1" aria-label="Sink" title="Sink">↓</button></div>
 
 <section id="card" hidden aria-live="polite"><button id="close" type="button" class="ring round" aria-label="Close" title="Close">×</button><div id="cardin"></div></section>
 <div id="player" hidden><div><span id="track"></span><span id="playstate"></span></div><button id="hush" type="button" class="ring">Stop</button></div>
 <div id="tip" hidden></div>
-<div id="foot"><p id="credit"></p>. <button id="sources" type="button">All sources and licences</button></div>
+<div id="foot"><div id="credits"></div><p id="credit"></p> <button id="sources" type="button">Sources and licences</button></div>
 <p id="perf" hidden></p>
 <dialog id="book"><form method="dialog"><button class="ring">Close</button></form><h2>Sources and licences</h2><p>Every layer comes from an open source. A marked one is free for personal use, but not for a paid product.</p><p id="mend"></p><div id="booklist"></div></dialog>
 <dialog id="guide" aria-label="Welcome, and what you can do here"><form method="dialog"><button class="ring">Close</button></form><div id="guideIn"></div></dialog>
+<dialog id="talk" aria-label="Write to somebody, and your letters"><form method="dialog"><button class="ring">Close</button></form><div id="talkIn"></div></dialog>
 <dialog id="loom" aria-labelledby="loomT"><form method="dialog"><button class="ring">Close</button></form><h2 id="loomT">Weave something in</h2><div id="loomIn"></div></dialog>
 <div id="boot"><div>
   <p id="bootMark">Open World</p>
@@ -114,39 +118,40 @@
      with the new date, so that returning visitors get the new files together and never a mix of old and new. -->
 
 <!-- engine -->
-<script src="js/near.js?v=2026-12-26a"></script>
-<script src="js/vendor-three.js?v=2026-12-26a"></script>
-<script src="js/vendor-satellite.js?v=2026-12-26a"></script>
-<script src="data/icons.js?v=2026-12-26a"></script>
-<script src="data/stars.js?v=2026-12-26a"></script>
-<script src="js/geo.js?v=2026-12-26a"></script>
-<script src="js/net.js?v=2026-12-26a"></script>
-<script src="js/osm.js?v=2026-12-26a"></script>
-<script src="js/worker.js?v=2026-12-26a"></script>
-<script src="js/gfx.js?v=2026-12-26a"></script>
-<script src="js/sky.js?v=2026-12-26a"></script>
-<script src="js/controls.js?v=2026-12-26a"></script>
-<script src="js/world.js?v=2026-12-26a"></script>
-<script src="js/phys.js?v=2026-12-26a"></script>
-<script src="js/indoor.js?v=2026-12-26a"></script>
-<script src="js/pins.js?v=2026-12-26a"></script>
-<script src="js/crowd.js?v=2026-12-26a"></script>
-<script src="js/layers.js?v=2026-12-26a"></script>
-<script src="js/me.js?v=2026-12-26a"></script>
-<script src="js/model.js?v=2026-12-26a"></script>
-<script src="js/weave.js?v=2026-12-26a"></script>
-<script src="js/guide.js?v=2026-12-26a"></script>
+<script src="js/near.js?v=2026-12-26b"></script>
+<script src="js/vendor-three.js?v=2026-12-26b"></script>
+<script src="js/vendor-satellite.js?v=2026-12-26b"></script>
+<script src="data/icons.js?v=2026-12-26b"></script>
+<script src="data/stars.js?v=2026-12-26b"></script>
+<script src="js/geo.js?v=2026-12-26b"></script>
+<script src="js/net.js?v=2026-12-26b"></script>
+<script src="js/osm.js?v=2026-12-26b"></script>
+<script src="js/worker.js?v=2026-12-26b"></script>
+<script src="js/gfx.js?v=2026-12-26b"></script>
+<script src="js/sky.js?v=2026-12-26b"></script>
+<script src="js/controls.js?v=2026-12-26b"></script>
+<script src="js/world.js?v=2026-12-26b"></script>
+<script src="js/phys.js?v=2026-12-26b"></script>
+<script src="js/indoor.js?v=2026-12-26b"></script>
+<script src="js/pins.js?v=2026-12-26b"></script>
+<script src="js/crowd.js?v=2026-12-26b"></script>
+<script src="js/layers.js?v=2026-12-26b"></script>
+<script src="js/me.js?v=2026-12-26b"></script>
+<script src="js/model.js?v=2026-12-26b"></script>
+<script src="js/weave.js?v=2026-12-26b"></script>
+<script src="js/talk.js?v=2026-12-26b"></script>
+<script src="js/guide.js?v=2026-12-26b"></script>
 <!-- layers: each block in these files is one switch -->
-<script src="layers/streams.js?v=2026-12-26a"></script>
-<script src="layers/moving.js?v=2026-12-26a"></script>
-<script src="layers/stories.js?v=2026-12-26a"></script>
-<script src="layers/sky.js?v=2026-12-26a"></script>
-<script src="layers/nature.js?v=2026-12-26a"></script>
-<script src="layers/time.js?v=2026-12-26a"></script>
-<script src="layers/city.js?v=2026-12-26a"></script>
-<script src="layers/ground.js?v=2026-12-26a"></script>
-<script src="js/mesh.js?v=2026-12-26a"></script>
-<script src="js/ui.js?v=2026-12-26a"></script>
-<script src="js/main.js?v=2026-12-26a"></script>
+<script src="layers/streams.js?v=2026-12-26b"></script>
+<script src="layers/moving.js?v=2026-12-26b"></script>
+<script src="layers/stories.js?v=2026-12-26b"></script>
+<script src="layers/sky.js?v=2026-12-26b"></script>
+<script src="layers/nature.js?v=2026-12-26b"></script>
+<script src="layers/time.js?v=2026-12-26b"></script>
+<script src="layers/city.js?v=2026-12-26b"></script>
+<script src="layers/ground.js?v=2026-12-26b"></script>
+<script src="js/mesh.js?v=2026-12-26b"></script>
+<script src="js/ui.js?v=2026-12-26b"></script>
+<script src="js/main.js?v=2026-12-26b"></script>
 </body>
 </html>

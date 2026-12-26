@@ -23,7 +23,7 @@
     /* credit a source that changes with the place you are in */
     by(name, url) { const k = name ? name + url : ''; if (k === this.byKey) return; this.byKey = k; this.credit = name ? [name, url] : null; if (OW.ui) OW.ui.credits(); }
     say(text, tone) { if (this.live) { this.note = text; this.tone = tone || ''; if (OW.ui) OW.ui.note(this.def.id, text, tone); } }
-    count(n, one, many) { this.n = n; this.say(n ? `${n.toLocaleString('en')} ${n === 1 ? one : many || one + 's'}` : `No ${many || one + 's'} here`, n ? '' : 'none'); }
+    count(n, one, many) { this.n = n; if (OW.ui && OW.ui.empty) OW.ui.empty(this.def.id, !n); /* a layer of fixed things that finds none here steps out of the list for this neighbourhood (js/ui.js) */ this.say(n ? `${n.toLocaleString('en')} ${n === 1 ? one : many || one + 's'}` : `No ${many || one + 's'} here`, n ? '' : 'none'); }
     get(k) { return this.values[k]; }
     onChange(fn) { this.changed = fn; }
     pins(o) { const p = OW.pins.make({ color: this.color, ...o }); this.clean.push(() => p.off()); return p; }

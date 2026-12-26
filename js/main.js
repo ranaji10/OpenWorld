@@ -79,7 +79,7 @@ void main() {
   const ray = new T.Vector3();
   view.pick = (x, y) => {
     ray.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera).sub(camera.position).normalize(); const o = camera.position, f = OW.frame, geoAt = t => f.toGeo(o.x + ray.x * t, o.y + ray.y * t, o.z + ray.z * t);
-    const above = t => { const g = geoAt(t); let h = OW.world.heightAt(g.lat, g.lon) ?? 0; if (t < 4000 && cam.agl < 3000) { const b = OW.world.buildingAt(g.lat, g.lon); if (b) h = Math.max(h, b.top); } return g.h - h; };
+    const above = t => { const g = geoAt(t); let h = OW.world.heightAt(g.lat, g.lon) ?? 0; if (t < 4000 && cam.agl < 3000) { const b = OW.world.buildingAt(g.lat, g.lon); if (b) h = Math.max(h, b.top); const m = OW.mesh && OW.mesh.live ? OW.mesh.top(g.lat, g.lon) : null; if (m !== null) h = Math.max(h, m); /* in a photographed city, what you point at is what you see */ } return g.h - h; };
     let t = 0, d = above(0), last = 0; for (let i = 0; i < 260; i++) { last = t; t += Math.max(1.2, Math.min(d * 0.6, 1e6)); d = above(t); if (d <= 0) { let a = last, b = t; for (let k = 0; k < 18; k++) { const m2 = (a + b) / 2; if (above(m2) > 0) a = m2; else b = m2; } return { ...geoAt(b), dist: b }; } if (t > 9e7 || (d > cam.h * 1.5 && ray.y > 0)) return null; } return null;
   };
 
