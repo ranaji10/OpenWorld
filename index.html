@@ -96,15 +96,21 @@
 <div id="foot"><div id="credits"></div><p id="credit"></p> <button id="sources" type="button">Sources and licences</button></div>
 <p id="perf" hidden></p>
 <dialog id="book"><form method="dialog"><button class="ring">Close</button></form><h2>Sources and licences</h2><p>Every layer comes from an open source. A marked one is free for personal use, but not for a paid product.</p><p id="mend"></p><div id="booklist"></div></dialog>
-<dialog id="guide" aria-label="Welcome, and what you can do here"><form method="dialog"><button class="ring">Close</button></form><div id="guideIn"></div></dialog>
+<dialog id="guide" class="stage" aria-label="Welcome, and what you can do here"><p class="brand" aria-hidden="true">Open World</p><button id="guideBack" type="button" class="corner back" hidden>Back</button><button id="guideSkip" type="button" class="corner skip">Skip</button><div id="guideIn" class="scene"></div></dialog>
 <dialog id="talk" aria-label="Write to somebody, and your letters"><form method="dialog"><button class="ring">Close</button></form><div id="talkIn"></div></dialog>
 <dialog id="loom" aria-labelledby="loomT"><form method="dialog"><button class="ring">Close</button></form><h2 id="loomT">Weave something in</h2><div id="loomIn"></div></dialog>
-<div id="boot"><div>
-  <p id="bootMark">Open World</p>
-  <p id="bootLine">The real Earth, drawn from open data. Walk its streets, fly over it, and switch on what is happening there now.</p>
-  <p id="bootSay" role="status">Unfolding the map</p>
-  <button id="go" type="button" class="ring" hidden>Enter</button>
-</div></div>
+<div id="boot" class="stage">
+  <p class="brand" aria-hidden="true">Open World</p>
+  <button id="bootBack" type="button" class="corner back" hidden>Back</button><button id="bootSkip" type="button" class="corner skip" hidden>Skip</button>
+  <div id="bootIn" class="scene">
+    <p class="over">The real Earth, from open data</p>
+    <h1 id="bootMark">Open World</h1>
+    <p id="bootLine" class="line">Walk its streets, fly over it, and switch on what is happening there this minute.</p>
+    <p id="bootSay" role="status">Unfolding the map</p>
+    <div class="acts"><button id="go" type="button" class="ring next" hidden>Enter</button></div>
+  </div>
+</div>
+<p id="hint" role="status" hidden></p>
 
 <!-- Set commercial to true before you earn money from this: it hides every layer whose source is free for personal use only,
      and takes the weather from MET Norway instead of Open-Meteo. -->

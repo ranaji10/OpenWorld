@@ -41,7 +41,7 @@
     uLit: { value: 0 }, uCity: { value: 0 }, uRoad: { value: 1 }, uGlow: { value: 0 }, uContour: { value: 0 }, uYear: { value: 99999 }, uAge: { value: 0 }, uGhost: { value: 0 }, uWind: { value: new T.Vector2(1, 0) }, uStand: { value: 1 },
     uView: { value: new T.Vector2(1, 1) },
     uAirK: { value: v3() }, uAmbN: { value: v3() }, uSolN: { value: v3() }, uNitN: { value: 0 }, uSunAz: { value: new T.Vector2(1, 0) }, uHor: { value: hor },
-    uSolid: { value: null }, uSolidBox: { value: v3(1e9, 1e9, 1) }, uPart: { value: new T.Vector4(0, 0, 0, 0) }, // where houses stand around you, and the spot round which a photographed city opens (js/mesh.js)
+    uSolid: { value: null }, uSolidBox: { value: v3(1e9, 1e9, 1) }, uPart: { value: new T.Vector4(0, 0, 0, 0) }, uPartH: { value: 6 }, // where houses stand around you, and the spot round which a photographed city opens (js/mesh.js)
     uTop: { value: 0 }, uRoofs: { value: 0 }, uTopA: { value: null }, uTopB: { value: null }, uTopC: { value: null }, uBoxA: { value: v3(1e9, 1e9, 1) }, uBoxB: { value: v3(1e9, 1e9, 1) }, uBoxC: { value: v3(1e9, 1e9, 1) }, // the ground seen from straight above, for the roofs (see the end of this file)
   });
 
@@ -199,22 +199,23 @@ void main() {
      lit evenly and only dimmed by the hour. Each piece marks the picture where it stands (the stencil), and the land is not
      drawn there. Only the outer side of the surface is drawn: step into a hedge or a parked car and you see out of it.
      What stops you in such a city is its houses, and nothing else (js/phys.js). So that this can be seen and not only
-     found out, everything that is no house opens before you: within a few steps of a walker, and of a car, whatever
+     found out, everything that is no house opens before you: in a round shaft about a walker, and about a car, whatever
      stands above the ground and outside the outlines of the houses (uSolid, a small plan of them kept by js/mesh.js) is
-     left out of the picture, with a stippled edge. The flat photo of the ground shows there instead. */
+     left out of the picture, with a stippled edge. The flat photo of the ground shows there instead. The shaft is a few
+     metres high, so the crown of a tree opens over your head as well. */
   const photoVS = AIRV + /* glsl */ `
 varying vec3 vP, vUp; varying vec2 vUv;
 void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vUv = uv; vUp = normalize(p.xyz - uEarth); air(vP); gl_Position = projectionMatrix * viewMatrix * p; }`;
   const photoFS = AIRF + /* glsl */ `
-uniform sampler2D uMap, uSolid; uniform vec3 uSolidBox; uniform vec4 uPart; uniform float uGlow; varying vec3 vP, vUp; varying vec2 vUv;
+uniform sampler2D uMap, uSolid; uniform vec3 uSolidBox; uniform vec4 uPart; uniform float uGlow, uPartH; varying vec3 vP, vUp; varying vec2 vUv;
 void main() {
   vec3 up = normalize(vUp);
-  if (uPart.w > 0.) { vec3 d = vP - uPart.xyz; float r = length(d); if (r < uPart.w && dot(d, up) > .3) { vec2 q = (vP.xz - uSolidBox.xy) * uSolidBox.z + .5; float house = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. ? textureLod(uSolid, q, 0.).r : 0.; if (house < .5 && hash1(floor(gl_FragCoord.xy)) > smoothstep(uPart.w * .62, uPart.w, r)) discard; } }
+  if (uPart.w > 0.) { vec3 d = vP - uPart.xyz; float h = dot(d, up), r = length(d - up * h); if (r < uPart.w && h > .3 && h < uPartH) { vec2 q = (vP.xz - uSolidBox.xy) * uSolidBox.z + .5; float house = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. ? textureLod(uSolid, q, 0.).r : 0.; if (house < .5 && hash1(floor(gl_FragCoord.xy)) > smoothstep(uPart.w * .62, uPart.w, r)) discard; } }
   vec3 alb = texture(uMap, vUv).rgb * (1. - .6 * uGlow);
   vec3 c = alb * once(litBy(up, up, 1.)) + lamp(alb * uGlow * mix(.25 + .5 * uCloud, 1., vNit));
   gl_FragColor = vec4(tone(veil(c)), 1.);
 }`;
-  const photo = () => material({ side: T.FrontSide, vs: photoVS, fs: photoFS, also: ['uGlow', 'uSolid', 'uSolidBox', 'uPart'], uniforms: { uMap: { value: null } }, stencilWrite: true, stencilFunc: 519, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 });
+  const photo = () => material({ side: T.FrontSide, vs: photoVS, fs: photoFS, also: ['uGlow', 'uSolid', 'uSolidBox', 'uPart', 'uPartH'], uniforms: { uMap: { value: null } }, stencilWrite: true, stencilFunc: 519, stencilRef: 1, stencilFail: 7680, stencilZFail: 7680, stencilZPass: 7681 });
   const ground = () => material({ side: T.DoubleSide, ...STENCIL.keepOut, vs: groundVS, fs: groundFS, also: ['uGlow', 'uCity', 'uRoad', 'uContour', 'uTop'], uniforms: { uMap: { value: null }, uMask: { value: null }, uGrain: { value: 16 }, uTiny: { value: 1 }, uPhoto: { value: 0 } } });
 
   /* ---------------------------------------------------------------- buildings */

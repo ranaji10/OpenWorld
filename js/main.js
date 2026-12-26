@@ -7,7 +7,7 @@
   OW.gfx.ready(renderer); renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(cam.fov, 1, 0.3, 1e5); scene.matrixWorldAutoUpdate = true;
   let lost = false;
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; boot.classList.remove('gone', 'ready'); boot.inert = false; document.getElementById('go').hidden = true; bootSay('The graphics card took a break. Picking up where you were'); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; boot.classList.remove('gone', 'ready'); boot.inert = false; { const g = document.getElementById('go'); if (g) g.hidden = true; } bootSay('The graphics card took a break. Picking up where you were'); });
   canvas.addEventListener('webglcontextrestored', () => { lost = false; if (cam.mode === 'fly' && cam.agl < 60000) cam.hold = cam.agl; /* the ground comes back coarse first and can stand far too high: keep the height above it, or you are lifted and left there */ OW.world.restart(); OW.gfx.ready(renderer); OW.pins.redraw(); setTimeout(() => { boot.classList.add('gone'); boot.inert = true; }, 2500); });
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const view = (OW.view = { scene, camera, renderer, canvas, ratio: 1, fps: 60, shadows: true, bloom: true, scale: 1, look: { grain: 0.05, vignette: 0.3, grade: 1, bloom: 0.55 } });

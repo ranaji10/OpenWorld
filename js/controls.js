@@ -24,7 +24,8 @@
   const lump = (lat, lon) => { const M = OW.mesh, g = OW.world.heightAt(lat, lon); if (!M || !M.live || g === null) return 0; const t = M.top(lat, lon); return t === null ? 0 : t - g; };
   /* the nearest spot where you can stand in the open, looked for in rings round the one asked for, ahead of you first */
   const around = (lat, lon, ok, far = 40) => { if (ok(lat, lon)) return [lat, lon]; for (const r of [1.5, 3, 5, 8, 12, 18, 26, 40]) { if (r > far) break; for (let k = 0; k < 12; k++) { const p = G.dest(lat, lon, cam.heading + k * 30 * (k % 2 ? 1 : -1), r); if (ok(p[0], p[1])) return p; } } return null; };
-  const openGround = (lat, lon) => around(lat, lon, (a, b) => { const g = OW.world.heightAt(a, b); return g !== null && lump(a, b) < 0.45 && OW.phys.free(a, b, g + 0.45, g + EYE + 0.2, OW.phys.walkR + 0.3); });
+  const RING = [[1.2, 0], [0, 1.2], [-1.2, 0], [0, -1.2], [2.5, 0], [1.8, 1.8], [0, 2.5], [-1.8, 1.8], [-2.5, 0], [-1.8, -1.8], [0, -2.5], [1.8, -1.8]];
+  const openGround = (lat, lon) => around(lat, lon, (a, b) => { const g = OW.world.heightAt(a, b); if (g === null || lump(a, b) >= 0.45 || !OW.phys.free(a, b, g + 0.45, g + EYE + 0.2, OW.phys.walkR + 0.3)) return false; for (const [e, n] of RING) { const q = G.offset(a, b, e, n); if (lump(q[0], q[1]) >= 0.7) return false; } return true; }); // a clearing: nothing for a few steps all round
   /* and the nearest spot with nothing over your head: no storey above a passage, no eaves, no crown of a tree */
   const openSky = (lat, lon, feet) => around(lat, lon, (a, b) => { const P = OW.phys, M = OW.mesh, t = M && M.live ? M.top(a, b) : null; return (t === null || t < feet + 2.4) && P.ceiling(a, b, feet + EYE) > feet + 60 && P.within(a, b, feet + 0.6, feet + 50) === null; }, 26);
   C.setMode = m => {
@@ -134,7 +135,7 @@
       const far = smooth(3e5, 3e6, agl); cam.pitch = clamp((f.p0 + (f.p1 - f.p0) * smooth(0.1, 0.95, t)) * (1 - far * 0.7 * Math.sin(Math.PI * t)) - 80 * far * 0.7 * Math.sin(Math.PI * t), -89, maxPitch(cam.h));
       if (t >= 1) { // set down: if that is inside a wall, the nearest free spot (walking) or the roof (flying)
         cam.flight = null; cam.fall = 0; if (f.then === 'walk') cam.mode = 'walk'; if (f.then === 'drive') { cam.mode = 'drive'; park(); }
-        if (cam.agl < 400) { if (cam.mode === 'walk') { Ph.escape(cam, cam.h - EYE + 0.45, cam.h + 0.2, Ph.walkR); if (!(OW.indoor && OW.indoor.at(cam.lat, cam.lon, cam.h)) && lump(cam.lat, cam.lon) >= 0.45 && Ph.floor(cam.lat, cam.lon, cam.h - EYE) < (g ?? cam.ground) + 0.6) { const p = openGround(cam.lat, cam.lon); if (p) { cam.lat = p[0]; cam.lon = p[1]; } } } else { const top = Ph.within(cam.lat, cam.lon, cam.h - Ph.flyR, cam.h + Ph.flyR); if (top !== null) cam.h = top + EYE; } }
+        if (cam.agl < 400) { if (cam.mode === 'walk') { Ph.escape(cam, cam.h - EYE + 0.45, cam.h + 0.2, Ph.walkR); if (!(OW.indoor && OW.indoor.at(cam.lat, cam.lon, cam.h)) && Ph.floor(cam.lat, cam.lon, cam.h - EYE) < (g ?? cam.ground) + 0.6) { const p = openGround(cam.lat, cam.lon); if (p) { cam.lat = p[0]; cam.lon = p[1]; } } } else { const top = Ph.within(cam.lat, cam.lon, cam.h - Ph.flyR, cam.h + Ph.flyR); if (top !== null) cam.h = top + EYE; } }
         if (cam.mode === 'fly' && f.h1 < 60000) cam.hold = f.h1; // see below
         if (f.done) f.done(); if (OW.ui) OW.ui.mode();
       }
